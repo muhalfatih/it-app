@@ -54,7 +54,7 @@ export function NavGrouped({ sections }: { sections: NavSection[] }) {
     <>
       {sections.map((section) => (
         <SidebarGroup key={section.title}>
-          <SidebarGroupLabel>{section.title}</SidebarGroupLabel>
+          {section.title && <SidebarGroupLabel>{section.title}</SidebarGroupLabel>}
           <SidebarMenu>
             {section.items.map((item) => (
               <NavEntry key={item.title} item={item} active={active} />

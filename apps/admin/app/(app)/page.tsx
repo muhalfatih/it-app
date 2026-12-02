@@ -2,16 +2,22 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { format, parseISO } from "date-fns"
 import { id as localeId } from "date-fns/locale"
-import { CheckCircle2Icon, ShieldAlertIcon } from "lucide-react"
+import {
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  CircleAlertIcon,
+  ClapperboardIcon,
+  HashIcon,
+  ShieldAlertIcon,
+} from "lucide-react"
 
 import { requireUser } from "@workspace/auth/session"
-import { Badge } from "@workspace/ui/components/badge"
 import { buttonVariants } from "@workspace/ui/components/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
@@ -19,19 +25,46 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "@workspace/ui/components/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@workspace/ui/components/item"
+import { Progress } from "@workspace/ui/components/progress"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workspace/ui/components/table"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/reui/alert"
+import { Badge } from "@workspace/ui/components/reui/badge"
+import {
+  Frame,
+  FrameDescription,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
+} from "@workspace/ui/components/reui/frame"
 import {
   AttendanceChart,
   type AttendanceChartDay,
 } from "@workspace/ui/components/domain/attendance-chart"
 import { ScoreChart } from "@workspace/ui/components/domain/score-chart"
 import { WorkloadChart } from "@workspace/ui/components/domain/workload-chart"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { STATUS_LABEL } from "@/lib/attendance/recap"
 import { loadDashboard } from "@/lib/dashboard/queries"
@@ -42,26 +75,66 @@ import { WeekChart } from "./layanan/internet/rekap/_week-chart"
 const day = (iso: string, p: string) =>
   format(parseISO(iso), p, { locale: localeId })
 
-const REPORT_LABEL: Record<string, string> = {
-  terbuka: "Belum dikirim",
-  perlu_diperbarui: "Perlu diperbarui",
-  dikirim: "Sudah dikirim",
-  terkunci: "Terkunci",
-  libur: "Hari libur",
-  disembunyikan: "Tidak perlu (tidak hadir)",
-  bukan_hari_laporan: "Bukan hari laporan",
+type Tone = "success-light" | "warning-light" | "destructive-light" | "outline"
+
+const REPORT: Record<string, { label: string; tone: Tone }> = {
+  terbuka: { label: "Belum dikirim", tone: "warning-light" },
+  perlu_diperbarui: { label: "Perlu diperbarui", tone: "warning-light" },
+  dikirim: { label: "Sudah dikirim", tone: "success-light" },
+  terkunci: { label: "Terkunci", tone: "success-light" },
+  libur: { label: "Hari libur", tone: "outline" },
+  disembunyikan: { label: "Tidak perlu", tone: "outline" },
+  bukan_hari_laporan: { label: "Bukan hari laporan", tone: "outline" },
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+const ABSENT = ["izin", "izin_kegiatan", "sakit", "tanpa_keterangan"] as const
+
+const linkButton = (variant: "outline" | "ghost" = "outline") =>
+  buttonVariants({ variant, size: "sm" })
+
+/** Ringkasan di baris atas: label + aksi, nilai besar, isi opsional, satu baris meta di dasar. */
+function StatCard({
+  title,
+  href,
+  action,
+  value,
+  meta,
+  children,
+}: {
+  title: string
+  href: string
+  action: string
+  value: ReactNode
+  meta?: ReactNode
+  children?: ReactNode
+}) {
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-base font-medium">{title}</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{children}</div>
-    </section>
+    <Card size="sm">
+      <CardHeader>
+        <CardDescription>{title}</CardDescription>
+        <CardAction>
+          <Link href={href} className={linkButton("ghost")}>
+            {action}
+          </Link>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight tabular-nums">
+          {value}
+        </div>
+        {children}
+        {meta ? (
+          <p className="mt-auto text-xs text-muted-foreground tabular-nums">
+            {meta}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 
-function StatCard({
+/** Panel di kolom samping; beberapa disambung dalam satu Frame `stacked`. */
+function RailPanel({
   title,
   description,
   href,
@@ -69,28 +142,69 @@ function StatCard({
   children,
 }: {
   title: string
-  description?: string
-  href?: string
-  action?: string
+  description: string
+  href: string
+  action: string
   children: ReactNode
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">{children}</CardContent>
-      {href ? (
-        <CardFooter>
-          <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            {action ?? "Buka"}
-          </Link>
-        </CardFooter>
-      ) : null}
-    </Card>
+    <FramePanel className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <FrameTitle>{title}</FrameTitle>
+          <FrameDescription>{description}</FrameDescription>
+        </div>
+        <Link href={href} className={linkButton()}>
+          {action}
+        </Link>
+      </div>
+      {children}
+    </FramePanel>
   )
 }
+
+/** Panel daftar atau grafik; tautan opsional di kanan judul. */
+function Panel({
+  title,
+  description,
+  href,
+  action,
+  className,
+  flush,
+  children,
+}: {
+  title: string
+  description?: string
+  href?: string
+  action?: string
+  className?: string
+  /** Isi menempel ke tepi panel (mis. tabel). */
+  flush?: boolean
+  children: ReactNode
+}) {
+  return (
+    <Frame className={className}>
+      <FrameHeader className="flex-row items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <FrameTitle>{title}</FrameTitle>
+          {description ? (
+            <FrameDescription>{description}</FrameDescription>
+          ) : null}
+        </div>
+        {href ? (
+          <Link href={href} className={linkButton()}>
+            {action ?? "Buka"}
+          </Link>
+        ) : null}
+      </FrameHeader>
+      <FramePanel className={flush ? "p-0" : undefined}>{children}</FramePanel>
+    </Frame>
+  )
+}
+
+const Muted = ({ children }: { children: ReactNode }) => (
+  <p className="text-sm text-muted-foreground">{children}</p>
+)
 
 export default async function Page({
   searchParams,
@@ -101,28 +215,113 @@ export default async function Page({
   const { akses } = await searchParams
   const d = await loadDashboard(user)
 
-  const todo: { text: string; href: string }[] = []
-  if (d.report && (d.report.state === "terbuka" || d.report.state === "perlu_diperbarui"))
-    todo.push({ text: "Laporan hari ini belum dikirim", href: "/laporan" })
+  const todo: { text: string; href: string; action: string }[] = []
+  if (
+    d.report &&
+    (d.report.state === "terbuka" || d.report.state === "perlu_diperbarui")
+  )
+    todo.push({
+      text: "Laporan hari ini belum dikirim",
+      href: "/laporan",
+      action: "Isi laporan",
+    })
   for (const t of d.managerTasks.filter((t) => t.overdueDays > 0))
     todo.push({
-      text: `Tugas "${t.title}" lewat tenggat ${t.overdueDays} hari kerja`,
+      text: `Tugas “${t.title}” lewat tenggat ${t.overdueDays} hari kerja`,
       href: "/laporan",
+      action: "Buka",
     })
 
   const attendanceDays: AttendanceChartDay[] | null =
-    d.teamAttendance?.map((x) => ({ ...x, label: day(x.date, "EEE d") })) ?? null
-  const hasMine = d.attendance || d.report || d.scoreChart || d.managerTasks.length > 0
-  const hasMedia = d.plannerWeek !== null
-  const hasTeam =
-    d.teamToday ||
-    d.reportMissing ||
-    d.pendingRequests !== null ||
-    d.workload ||
-    d.complaintWeeks
+    d.teamAttendance?.map((x) => ({ ...x, label: day(x.date, "EEE d") })) ??
+    null
+  const teamTotal = d.teamToday
+    ? d.teamToday.hadir + ABSENT.reduce((n, s) => n + d.teamToday![s], 0)
+    : 0
+  const hasStats =
+    d.attendance || d.report || d.pendingRequests !== null || d.teamToday
+  const hasRail = Boolean(d.report || d.reportMissing)
+  const hasCharts =
+    d.scoreChart || attendanceDays || d.workload || d.complaintWeeks
+
+  const PLANNER = d.plannerWeek ? (
+    <Panel
+      title="Media Planner pekan ini"
+      href="/planner"
+      action="Buka planner"
+      flush
+    >
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead icon={CalendarDaysIcon} className="w-44">
+              Hari
+            </TableHead>
+            <TableHead icon={ClapperboardIcon}>Jadwal</TableHead>
+            <TableHead icon={HashIcon} numeric className="w-24">
+              Jumlah
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {d.plannerWeek.map((p) => {
+            const today = p.date === d.today
+            return (
+              <TableRow
+                key={p.date}
+                aria-current={today ? "date" : undefined}
+                className={today ? "bg-muted dark:bg-muted/50" : undefined}
+              >
+                <TableCell className="font-medium">
+                  {day(p.date, "EEEE, d MMM")}
+                  {today ? (
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      (hari ini)
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell
+                  icon={ClapperboardIcon}
+                  data-label="Jadwal"
+                  className="max-w-0 whitespace-normal max-md:max-w-none"
+                >
+                  {p.entries.length === 0 ? (
+                    <span className="text-muted-foreground">
+                      Tidak ada jadwal
+                    </span>
+                  ) : (
+                    <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 max-md:justify-end">
+                      {p.entries.slice(0, 3).map((e) => (
+                        <Link
+                          key={e.id}
+                          href={`/planner/${e.id}`}
+                          className="max-w-full truncate underline-offset-4 hover:underline"
+                        >
+                          {e.name}
+                        </Link>
+                      ))}
+                      {p.entries.length > 3 ? (
+                        <span className="text-muted-foreground">
+                          +{p.entries.length - 3} lainnya
+                        </span>
+                      ) : null}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell icon={HashIcon} numeric data-label="Jumlah">
+                  {p.entries.length}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </Panel>
+  ) : null
 
   return (
-    <div className="flex min-w-0 flex-col gap-8 p-4 sm:p-6">
+    <div className="flex min-w-0 flex-col gap-6 p-4 sm:p-6">
       {akses === "ditolak" ? (
         <Alert variant="warning" className="max-w-xl">
           <ShieldAlertIcon />
@@ -134,216 +333,241 @@ export default async function Page({
         </Alert>
       ) : null}
 
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Halo, {user.name}</h1>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <header className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">
+          Halo, {user.name}
+        </h1>
+        <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
           {day(d.today, "EEEE, d MMMM yyyy")}
-          {d.isHoliday ? <Badge variant="secondary">Hari libur</Badge> : null}
+          {d.isHoliday ? <Badge variant="info-light">Hari libur</Badge> : null}
         </p>
       </header>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-medium">Perlu tindakan</h2>
-        {todo.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <CheckCircle2Icon />
-              <EmptyTitle>Semua beres</EmptyTitle>
-              <EmptyDescription>Tidak ada yang menunggu Anda hari ini.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {todo.map((t) => (
-              <li key={t.text}>
-                <Alert variant="warning">
-                  <AlertDescription>
-                    <Link href={t.href} className="underline underline-offset-4">
-                      {t.text}
-                    </Link>
-                  </AlertDescription>
-                </Alert>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {hasMine ? (
-        <Section title="Kerja saya">
+      {hasStats ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {d.attendance ? (
-            <StatCard title="Absensi hari ini" href="/absensi" action="Isi absensi">
-              <Badge variant={d.attendance === "hadir" ? "secondary" : "outline"} className="w-fit">
-                {STATUS_LABEL[d.attendance]}
-              </Badge>
-            </StatCard>
+            <StatCard
+              title="Absensi hari ini"
+              href="/absensi"
+              action="Isi absensi"
+              value={STATUS_LABEL[d.attendance]}
+              meta="Ubah bila izin atau sakit"
+            />
           ) : null}
           {d.report ? (
             <StatCard
               title="Laporan harian"
-              description={REPORT_LABEL[d.report.state]}
               href="/laporan"
               action="Isi laporan"
+              value={
+                <>
+                  {d.report.score.done}/{d.report.score.total}
+                  <Badge variant={REPORT[d.report.state]?.tone ?? "outline"}>
+                    {REPORT[d.report.state]?.label ?? d.report.state}
+                  </Badge>
+                </>
+              }
+              meta={`Rata-rata pekan ini ${
+                d.report.average === null
+                  ? "belum ada"
+                  : formatPercent(d.report.average)
+              }`}
             >
-              <p className="text-sm tabular-nums">
-                Skor hari ini: {d.report.score.done} dari {d.report.score.total} tuntas
-              </p>
-              <p className="text-sm text-muted-foreground tabular-nums">
-                Skor pekan ini:{" "}
-                {d.report.average === null ? "belum ada" : formatPercent(d.report.average)}
-              </p>
-            </StatCard>
-          ) : null}
-          {d.report ? (
-            <StatCard title="Tugas dari Manajer" description="Aktif dan belum tuntas" href="/laporan">
-              {d.managerTasks.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Tidak ada tugas aktif.</p>
-              ) : (
-                <ul className="flex flex-col gap-1 text-sm">
-                  {d.managerTasks.slice(0, 5).map((t) => (
-                    <li key={t.key} className="flex items-center justify-between gap-2">
-                      <span className="truncate">{t.title}</span>
-                      {t.overdueDays > 0 ? (
-                        <Badge variant="destructive">Lewat {t.overdueDays} hr</Badge>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </StatCard>
-          ) : null}
-          {d.scoreChart ? (
-            <Card className="md:col-span-2 xl:col-span-3">
-              <CardHeader>
-                <CardTitle>Skor laporan saya</CardTitle>
-                <CardDescription>Rata-rata per pekan, 8 pekan terakhir</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ScoreChart
-                  weeks={d.scoreChart.map((w) => ({
-                    label: day(w.start, "d MMM"),
-                    score: w.average,
-                  }))}
-                />
-              </CardContent>
-            </Card>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {hasMedia ? (
-        <Section title="Konten & media">
-          <Card className="md:col-span-2 xl:col-span-3">
-            <CardHeader>
-              <CardTitle>Jadwal Media Planner pekan ini</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {d.plannerWeek!.map((p) => (
-                  <li key={p.date} className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
-                    <span className="font-medium">{day(p.date, "EEEE, d MMM")}</span>
-                    {p.entries.length === 0 ? (
-                      <span className="text-muted-foreground">Tidak ada jadwal</span>
-                    ) : (
-                      <>
-                        {p.entries.slice(0, 2).map((e) => (
-                          <Link key={e.id} href={`/planner/${e.id}`} className="truncate underline-offset-4 hover:underline">
-                            {e.name}
-                          </Link>
-                        ))}
-                        {p.entries.length > 2 ? (
-                          <span className="text-muted-foreground">+{p.entries.length - 2} lainnya</span>
-                        ) : null}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Link href="/planner" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Buka planner
-              </Link>
-            </CardFooter>
-          </Card>
-        </Section>
-      ) : null}
-
-      {hasTeam ? (
-        <Section title="Pantau tim">
-          {d.teamToday ? (
-            <StatCard title="Kehadiran tim hari ini" href="/absensi/rekap" action="Rekap absensi">
-              <ul className="flex flex-col gap-1 text-sm tabular-nums">
-                {(["hadir", "izin", "izin_kegiatan", "sakit", "tanpa_keterangan"] as const).map((s) => (
-                  <li key={s} className="flex justify-between">
-                    <span>{STATUS_LABEL[s]}</span>
-                    <span>{d.teamToday![s]}</span>
-                  </li>
-                ))}
-              </ul>
-            </StatCard>
-          ) : null}
-          {d.reportMissing ? (
-            <StatCard title="Belum mengisi laporan hari ini" href="/laporan/tim" action="Laporan tim">
-              {d.reportMissing.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Semua sudah mengisi.</p>
-              ) : (
-                <ul className="flex flex-col gap-1 text-sm">
-                  {d.reportMissing.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
-              )}
+              <Progress
+                value={
+                  d.report.score.total
+                    ? (d.report.score.done / d.report.score.total) * 100
+                    : 0
+                }
+                aria-label="Tugas tuntas hari ini"
+              />
             </StatCard>
           ) : null}
           {d.pendingRequests !== null ? (
-            <StatCard title="Pengajuan SDM menunggu" href="/layanan/sdm/persetujuan" action="Tinjau">
-              <p className="text-3xl font-semibold tabular-nums">{d.pendingRequests}</p>
-            </StatCard>
+            <StatCard
+              title="Pengajuan SDM"
+              href="/layanan/sdm/persetujuan"
+              action="Tinjau"
+              value={d.pendingRequests}
+              meta="Menunggu persetujuan"
+            />
+          ) : null}
+          {d.teamToday ? (
+            <StatCard
+              title="Kehadiran tim hari ini"
+              href="/absensi/rekap"
+              action="Rekap"
+              value={
+                <span>
+                  {d.teamToday.hadir}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {" "}
+                    dari {teamTotal} hadir
+                  </span>
+                </span>
+              }
+              meta={
+                ABSENT.some((s) => d.teamToday![s] > 0)
+                  ? ABSENT.filter((s) => d.teamToday![s] > 0)
+                      .map((s) => `${STATUS_LABEL[s]} ${d.teamToday![s]}`)
+                      .join(", ")
+                  : "Semua hadir"
+              }
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      <div
+        className={cn("grid items-start gap-4", hasRail && "xl:grid-cols-3")}
+      >
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
+          <Panel
+            title="Perlu tindakan"
+            description="Yang menunggu Anda hari ini"
+          >
+            {todo.length === 0 ? (
+              <Empty className="p-4">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <CheckCircle2Icon />
+                  </EmptyMedia>
+                  <EmptyTitle>Semua beres</EmptyTitle>
+                  <EmptyDescription>
+                    Tidak ada yang menunggu Anda.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <ItemGroup className="gap-1">
+                {todo.map((t) => (
+                  <Item key={t.text} size="xs" variant="muted">
+                    <ItemMedia
+                      variant="icon"
+                      className="text-warning-foreground"
+                    >
+                      <CircleAlertIcon />
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{t.text}</ItemTitle>
+                    </ItemContent>
+                    <ItemActions>
+                      <Link href={t.href} className={linkButton()}>
+                        {t.action}
+                      </Link>
+                    </ItemActions>
+                  </Item>
+                ))}
+              </ItemGroup>
+            )}
+          </Panel>
+          {PLANNER}
+        </div>
+
+        {hasRail ? (
+          <Frame stacked>
+            {d.report ? (
+              <RailPanel
+                title="Tugas dari Manajer"
+                description="Aktif dan belum tuntas"
+                href="/laporan"
+                action="Laporan"
+              >
+                {d.managerTasks.length === 0 ? (
+                  <Muted>Tidak ada tugas aktif.</Muted>
+                ) : (
+                  <ItemGroup>
+                    {d.managerTasks.slice(0, 5).map((t) => (
+                      <Item key={t.key} size="xs" className="px-0">
+                        <ItemContent className="min-w-0">
+                          <ItemTitle className="w-full truncate">
+                            {t.title}
+                          </ItemTitle>
+                        </ItemContent>
+                        {t.overdueDays > 0 ? (
+                          <ItemActions>
+                            <Badge variant="destructive-light">
+                              Lewat {t.overdueDays} hr
+                            </Badge>
+                          </ItemActions>
+                        ) : null}
+                      </Item>
+                    ))}
+                  </ItemGroup>
+                )}
+              </RailPanel>
+            ) : null}
+
+            {d.reportMissing ? (
+              <RailPanel
+                title="Belum mengisi laporan"
+                description="Hari ini"
+                href="/laporan/tim"
+                action="Laporan tim"
+              >
+                {d.reportMissing.length === 0 ? (
+                  <Muted>Semua sudah mengisi.</Muted>
+                ) : (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {d.reportMissing.map((n) => (
+                      <li key={n} className="truncate">
+                        {n}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </RailPanel>
+            ) : null}
+          </Frame>
+        ) : null}
+      </div>
+
+      {hasCharts ? (
+        <section aria-label="Tren" className="grid gap-4 lg:grid-cols-2">
+          {d.scoreChart ? (
+            <Panel
+              title="Skor laporan saya"
+              description="Rata-rata per pekan, 8 pekan terakhir"
+            >
+              <ScoreChart
+                weeks={d.scoreChart.map((w) => ({
+                  label: day(w.start, "d MMM"),
+                  score: w.average,
+                }))}
+              />
+            </Panel>
           ) : null}
           {attendanceDays ? (
-            <Card className="md:col-span-2 xl:col-span-3">
-              <CardHeader>
-                <CardTitle>Kehadiran tim per hari</CardTitle>
-                <CardDescription>Dua pekan terakhir, hari kerja</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <AttendanceChart days={attendanceDays} />
-              </CardContent>
-            </Card>
+            <Panel
+              title="Kehadiran tim per hari"
+              description="Dua pekan terakhir, hari kerja"
+            >
+              <AttendanceChart days={attendanceDays} />
+            </Panel>
           ) : null}
           {d.workload ? (
-            <Card className="md:col-span-2 xl:col-span-3">
-              <CardHeader>
-                <CardTitle>Beban kerja per orang</CardTitle>
-                <CardDescription>Jumlah penugasan planner pekan ini</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {d.workload.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Belum ada penugasan pekan ini.</p>
-                ) : (
-                  <WorkloadChart people={d.workload} />
-                )}
-              </CardContent>
-            </Card>
+            <Panel
+              title="Beban kerja per orang"
+              description="Penugasan planner pekan ini"
+            >
+              {d.workload.length === 0 ? (
+                <Muted>Belum ada penugasan pekan ini.</Muted>
+              ) : (
+                <WorkloadChart people={d.workload} />
+              )}
+            </Panel>
           ) : null}
           {d.complaintWeeks ? (
-            <Card className="md:col-span-2 xl:col-span-3">
-              <CardHeader>
-                <CardTitle>Pengaduan internet per pekan</CardTitle>
-                <CardDescription>Bulan ini</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <WeekChart weeks={d.complaintWeeks} />
-              </CardContent>
-              <CardFooter>
-                <Link href="/layanan/internet/rekap" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  Rekap pengaduan
-                </Link>
-              </CardFooter>
-            </Card>
+            <Panel
+              title="Pengaduan internet per pekan"
+              description="Bulan ini"
+              href="/layanan/internet/rekap"
+              action="Rekap"
+            >
+              <WeekChart weeks={d.complaintWeeks} />
+            </Panel>
           ) : null}
-        </Section>
+        </section>
       ) : null}
     </div>
   )

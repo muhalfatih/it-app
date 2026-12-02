@@ -1,5 +1,4 @@
-"use client"
-
+// Sengaja tanpa "use client": murni markup, dan halaman server mengirim komponen ikon lewat `icon`.
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import type { LucideIcon } from "lucide-react"

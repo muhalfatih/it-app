@@ -14,27 +14,40 @@ const titles = (user: CurrentUser) =>
 
 describe("menuFor", () => {
   it("staf unit lain hanya melihat Beranda dan Layanan", () => {
-    const menu = menuFor(userWith("layanan.ajukan"))
-    expect(menu.map((s) => s.title)).toEqual(["Kerja saya"])
-    expect(menu[0]?.items.map((i) => i.title)).toEqual(["Beranda", "Layanan"])
+    expect(titles(userWith("layanan.ajukan"))).toEqual([
+      ["", ["Beranda"]],
+      ["Operasional", ["Layanan"]],
+    ])
   })
 
   it("menu dengan satu sub-menu tersisa jadi link langsung", () => {
-    const absensi = menuFor(userWith("absensi.isi"))[0]?.items[1]
-    expect(absensi).toMatchObject({ title: "Absensi", url: "/absensi", items: [] })
+    const inventaris = menuFor(userWith("peminjaman.catat"))[1]?.items[0]
+    expect(inventaris).toMatchObject({
+      title: "Inventaris",
+      url: "/inventaris/peminjaman",
+      items: [],
+    })
   })
 
-  it("versi 'saya' disembunyikan untuk akun yang punya rekap tim", () => {
-    const manager = userWith(
-      "absensi.isi",
-      "absensi.rekap.sendiri",
-      "absensi.rekap.semua"
-    )
-    expect(titles(manager)).toEqual([
-      ["Kerja saya", ["Beranda", "Absensi"]],
-      ["Pantau tim", ["Absensi tim"]],
+  it("versi 'saya' diganti versi tim untuk akun yang punya rekap tim", () => {
+    const subs = (user: CurrentUser) =>
+      menuFor(user)[1]?.items[0]?.items.map((i) => i.title)
+    expect(subs(userWith("absensi.isi", "absensi.rekap.sendiri"))).toEqual([
+      "Isi absensi",
+      "Rekap saya",
     ])
-    expect(menuFor(manager)[0]?.items[1]?.items).toEqual([])
+    expect(
+      subs(
+        userWith("absensi.isi", "absensi.rekap.sendiri", "absensi.rekap.semua")
+      )
+    ).toEqual(["Isi absensi", "Rekap tim"])
+  })
+
+  it("Pengaturan hanya untuk setting.kelola", () => {
+    expect(titles(userWith("setting.kelola")).map(([t]) => t)).toEqual([
+      "",
+      "Pengaturan",
+    ])
   })
 })
 

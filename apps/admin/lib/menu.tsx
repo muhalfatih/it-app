@@ -1,8 +1,6 @@
 import {
-  BarChart3Icon,
   BellIcon,
   BoxIcon,
-  CalendarCheckIcon,
   CalendarDaysIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
@@ -10,8 +8,6 @@ import {
   HeadsetIcon,
   KanbanSquareIcon,
   LayoutDashboardIcon,
-  PackageOpenIcon,
-  ShieldCheckIcon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react"
@@ -38,11 +34,15 @@ type Entry =
   | (Link & { icon: React.ReactNode; items?: undefined })
   | { title: string; icon: React.ReactNode; items: Link[] }
 
+// Judul grup kosong = grup tanpa label (Beranda berdiri sendiri).
 const MENU: { title: string; items: Entry[] }[] = [
   {
-    title: "Kerja saya",
+    title: "",
+    items: [{ title: "Beranda", url: "/", icon: <LayoutDashboardIcon /> }],
+  },
+  {
+    title: "Operasional",
     items: [
-      { title: "Beranda", url: "/", icon: <LayoutDashboardIcon /> },
       {
         title: "Absensi",
         icon: <UserCheckIcon />,
@@ -53,6 +53,11 @@ const MENU: { title: string; items: Entry[] }[] = [
             url: "/absensi/rekap",
             permission: "absensi.rekap.sendiri",
             hideIf: "absensi.rekap.semua",
+          },
+          {
+            title: "Rekap tim",
+            url: "/absensi/rekap",
+            permission: "absensi.rekap.semua",
           },
         ],
       },
@@ -66,6 +71,16 @@ const MENU: { title: string; items: Entry[] }[] = [
             url: "/laporan/rekap",
             permission: "laporan.rekap.sendiri",
             hideIf: "laporan.rekap.semua",
+          },
+          {
+            title: "Rekap & skor tim",
+            url: "/laporan/rekap",
+            permission: "laporan.rekap.semua",
+          },
+          {
+            title: "Laporan tim",
+            url: "/laporan/tim",
+            permission: "laporan.rekap.semua",
           },
         ],
       },
@@ -88,89 +103,6 @@ const MENU: { title: string; items: Entry[] }[] = [
             url: "/layanan/internet",
             permission: "layanan.ajukan",
           },
-        ],
-      },
-      {
-        title: "Peminjaman alat",
-        url: "/inventaris/peminjaman",
-        permission: "peminjaman.catat",
-        icon: <PackageOpenIcon />,
-      },
-    ],
-  },
-  {
-    title: "Konten & media",
-    items: [
-      {
-        title: "Media Planner",
-        icon: <CalendarDaysIcon />,
-        items: [
-          { title: "Daftar", url: "/planner", permission: "planner.lihat" },
-          {
-            title: "Kalender pekanan",
-            url: "/planner?tampilan=kalender",
-            permission: "planner.lihat",
-          },
-          {
-            title: "Partisi per orang",
-            url: "/planner?tampilan=partisi",
-            permission: "planner.lihat",
-          },
-        ],
-      },
-      {
-        title: "Kanban konten",
-        url: "/konten",
-        permission: "kanban.lihat",
-        icon: <KanbanSquareIcon />,
-      },
-    ],
-  },
-  {
-    title: "Pantau tim",
-    items: [
-      {
-        title: "Tugas tim",
-        icon: <ClipboardCheckIcon />,
-        items: [
-          {
-            title: "Daftar tugas",
-            url: "/tugas",
-            permission: "tugas_manajer.kelola",
-          },
-          {
-            title: "Beri tugas baru",
-            url: "/tugas/baru",
-            permission: "tugas_manajer.kelola",
-          },
-        ],
-      },
-      {
-        title: "Laporan tim",
-        icon: <BarChart3Icon />,
-        items: [
-          {
-            title: "Rekap & skor tim",
-            url: "/laporan/rekap",
-            permission: "laporan.rekap.semua",
-          },
-          {
-            title: "Laporan harian",
-            url: "/laporan/tim",
-            permission: "laporan.rekap.semua",
-          },
-        ],
-      },
-      {
-        title: "Absensi tim",
-        url: "/absensi/rekap",
-        permission: "absensi.rekap.semua",
-        icon: <CalendarCheckIcon />,
-      },
-      {
-        title: "Persetujuan & rekap",
-        icon: <ShieldCheckIcon />,
-        items: [
           {
             title: "Persetujuan SDM",
             url: "/layanan/sdm/persetujuan",
@@ -182,6 +114,40 @@ const MENU: { title: string; items: Entry[] }[] = [
             permission: "pengaduan.lihat",
           },
         ],
+      },
+      {
+        title: "Tugas tim",
+        url: "/tugas",
+        permission: "tugas_manajer.kelola",
+        icon: <ClipboardCheckIcon />,
+      },
+      {
+        title: "Inventaris",
+        icon: <BoxIcon />,
+        items: [
+          {
+            title: "Peminjaman alat",
+            url: "/inventaris/peminjaman",
+            permission: "peminjaman.catat",
+          },
+          {
+            title: "Daftar alat",
+            url: "/inventaris",
+            permission: "inventaris.kelola",
+          },
+        ],
+      },
+      {
+        title: "Media Planner",
+        url: "/planner",
+        permission: "planner.lihat",
+        icon: <CalendarDaysIcon />,
+      },
+      {
+        title: "Kanban konten",
+        url: "/konten",
+        permission: "kanban.lihat",
+        icon: <KanbanSquareIcon />,
       },
     ],
   },
@@ -225,12 +191,6 @@ const MENU: { title: string; items: Entry[] }[] = [
             permission: "setting.kelola",
           },
         ],
-      },
-      {
-        title: "Inventaris alat",
-        url: "/inventaris",
-        permission: "inventaris.kelola",
-        icon: <BoxIcon />,
       },
     ],
   },
