@@ -5,7 +5,17 @@ import { randomUUID } from "node:crypto"
 
 import { db } from "@workspace/db/client"
 import { and, asc, eq, inArray, ne, or, sql } from "@workspace/db/orm"
-import { account, session, user, userRole } from "@workspace/db/schema"
+import {
+  account,
+  attendance,
+  dailyReport,
+  dailyReportAnswer,
+  routineTask,
+  selfTask,
+  session,
+  user,
+  userRole,
+} from "@workspace/db/schema"
 import type { Bidang, Role } from "@workspace/db/schema/roles"
 
 import { syntheticEmail, usernameSchema, withoutManager } from "./rules"
@@ -221,6 +231,42 @@ export async function setDisabled(
       .where(eq(user.id, id))
     if (disabled) await tx.delete(session).where(eq(session.userId, id))
   })
+}
+
+const HAS_HISTORY =
+  "Akun ini sudah punya riwayat (absensi, laporan, tugas, kanban, planner, peminjaman, atau layanan), jadi tidak bisa dihapus. Nonaktifkan saja."
+
+/**
+ * Hapus permanen, hanya untuk akun tanpa riwayat (mis. salah daftar). Tabel riwayat yang
+ * cascade dicek dulu; tabel restrict ditolak database (23503) dan dijadikan pesan yang sama.
+ */
+export async function deleteAccount(id: string): Promise<void> {
+  try {
+    await db.transaction(async (tx) => {
+      await lockManagers(tx)
+      if (await isManager(tx, id))
+        throw new AccountError(
+          "Manajer tidak bisa dihapus. Jadikan akun lain Manajer dulu."
+        )
+      const [found] = await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.id, id))
+      if (!found) throw new AccountError("Akun tidak ditemukan")
+      const [history] = await tx.execute<{ has: boolean }>(sql`select
+        exists(select 1 from ${attendance} where ${attendance.userId} = ${id})
+        or exists(select 1 from ${dailyReport} where ${dailyReport.userId} = ${id})
+        or exists(select 1 from ${dailyReportAnswer} where ${dailyReportAnswer.userId} = ${id})
+        or exists(select 1 from ${selfTask} where ${selfTask.userId} = ${id})
+        or exists(select 1 from ${routineTask} where ${routineTask.userId} = ${id}) as has`)
+      if (history?.has) throw new AccountError(HAS_HISTORY)
+      await tx.delete(user).where(eq(user.id, id))
+    })
+  } catch (error) {
+    const e = error as { code?: string; cause?: { code?: string } }
+    if ((e.cause?.code ?? e.code) === "23503") throw new AccountError(HAS_HISTORY)
+    throw error
+  }
 }
 
 export type AccountRow = {

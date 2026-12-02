@@ -81,6 +81,31 @@ describe.skipIf(!TEST_DB)("akun (database uji)", () => {
     })
   })
 
+  it("hapus akun: hanya tanpa riwayat, Manajer ditolak", async () => {
+    const b = await boss()
+    await expect(accounts.deleteAccount(b.id)).rejects.toThrow("Manajer")
+
+    const kosong = await make("uji.kosong", ["sdm_khusus"])
+    await signIn(kosong.id)
+    await accounts.deleteAccount(kosong.id)
+    expect(await db.select().from(user).where(eq(user.id, kosong.id))).toHaveLength(0)
+    expect(await sessionsOf(kosong.id)).toBe(0)
+
+    const lama = await make("uji.lama", ["sdm_khusus"])
+    await db.execute(
+      sql`insert into routine_task (user_id, title) values (${lama.id}, 'uji')`
+    )
+    await expect(accounts.deleteAccount(lama.id)).rejects.toThrow("riwayat")
+
+    // Jalur restrict: hanya pencatat absensi orang lain, ditolak database (23503).
+    const pencatat = await make("uji.pencatat", ["sdm_khusus"])
+    await db.execute(
+      sql`insert into attendance (user_id, date, status, updated_by)
+          values (${lama.id}, '2026-01-05', 'izin', ${pencatat.id})`
+    )
+    await expect(accounts.deleteAccount(pencatat.id)).rejects.toThrow("riwayat")
+  })
+
   it("akun manual tanpa kata sandi dan belum tertaut", async () => {
     await make("uji.staf", [])
     const [row] = await accounts.listAccounts()

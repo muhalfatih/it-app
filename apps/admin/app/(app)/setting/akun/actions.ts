@@ -7,6 +7,7 @@ import {
   AccountError,
   createAccount,
   createSimtamaAccount,
+  deleteAccount,
   existingSimtama,
   setDisabled,
   transferManager,
@@ -90,7 +91,15 @@ export const setDisabledAction = withPermission(
     })
 )
 
-export type StaffResult = DirectoryStaff & { added: boolean }
+export const deleteAccountAction = withPermission(
+  "setting.kelola",
+  async (id: string): Promise<ActionResult> =>
+    run(async () => {
+      await deleteAccount(z.string().min(1).parse(id))
+    })
+)
+
+export type StaffResult =DirectoryStaff & { added: boolean }
 
 /** Cari pegawai di direktori Simtama; `added` bila sudah punya akun di aplikasi ini. */
 export const searchSimtamaAction = withPermission(

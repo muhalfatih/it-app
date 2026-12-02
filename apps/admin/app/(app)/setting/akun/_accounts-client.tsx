@@ -19,6 +19,7 @@ import {
   PowerIcon,
   SearchIcon,
   ShieldIcon,
+  Trash2Icon,
   UserIcon,
   UsersIcon,
 } from "lucide-react"
@@ -124,6 +125,7 @@ import { DATA_GRID_I18N_ID } from "@workspace/ui/lib/i18n-id"
 import {
   createAccountAction,
   createFromSimtamaAction,
+  deleteAccountAction,
   searchSimtamaAction,
   setDisabledAction,
   transferManagerAction,
@@ -613,6 +615,7 @@ export function AccountsClient({
   })
   const [toggleFor, setToggleFor] = React.useState<Account | null>(null)
   const [transferTo, setTransferTo] = React.useState<Account | null>(null)
+  const [deleteFor, setDeleteFor] = React.useState<Account | null>(null)
   const router = useRouter()
   const [pending, startTransition] = React.useTransition()
   const [sorting, setSorting] = React.useState<SortingState>([
@@ -758,6 +761,13 @@ export function AccountsClient({
                     >
                       <PowerIcon />
                       {a.disabled ? "Aktifkan" : "Nonaktifkan"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setDeleteFor(a)}
+                    >
+                      <Trash2Icon />
+                      Hapus
                     </DropdownMenuItem>
                   </>
                 )}
@@ -921,6 +931,39 @@ export function AccountsClient({
               }
             >
               Jadikan Manajer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={deleteFor !== null}
+        onOpenChange={(open) => !open && setDeleteFor(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus akun {deleteFor?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Akun dihapus permanen dan tidak bisa dikembalikan. Penghapusan
+              hanya bisa untuk akun yang belum punya riwayat, misalnya salah
+              daftar. Akun yang sudah punya absensi, laporan harian, tugas,
+              kartu kanban, planner, peminjaman, atau pengajuan layanan akan
+              ditolak; nonaktifkan saja akun seperti itu.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  if (!deleteFor) return
+                  const result = await deleteAccountAction(deleteFor.id)
+                  if (reportResult(result, "Akun dihapus")) setDeleteFor(null)
+                })
+              }
+            >
+              Hapus
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

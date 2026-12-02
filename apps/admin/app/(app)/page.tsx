@@ -345,12 +345,6 @@ export default async function Page({
           ) : null}
         </Section>
       ) : null}
-
-      <p className="text-sm">
-        <Link href="/galeri" className="text-muted-foreground underline underline-offset-4">
-          Galeri komponen
-        </Link>
-      </p>
     </div>
   )
 }
