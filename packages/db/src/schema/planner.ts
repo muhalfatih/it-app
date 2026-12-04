@@ -13,7 +13,7 @@ import {
   unique,
 } from "drizzle-orm/pg-core"
 
-import { channel, taskType } from "./app"
+import { channel, contentType, taskType } from "./app"
 import { user } from "./auth"
 import { contentCardMedia } from "./kanban"
 import { CONTENT_STAGES } from "./stages"
@@ -27,6 +27,10 @@ export const plannerEntry = pgTable(
     activityStart: date("activity_start", { mode: "string" }),
     activityEnd: date("activity_end", { mode: "string" }),
     publishDate: date("publish_date", { mode: "string" }).notNull(),
+    /** Jenis konten media sosial; null = bukan konten media sosial / belum diisi. */
+    contentTypeId: integer("content_type_id").references(() => contentType.id, {
+      onDelete: "restrict",
+    }),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -43,6 +47,7 @@ export const plannerEntry = pgTable(
       "planner_entry_activity_check",
       sql`(${t.activityStart} is null and ${t.activityEnd} is null) or (${t.activityStart} is not null and ${t.activityEnd} is not null and ${t.activityEnd} >= ${t.activityStart})`
     ),
+    index("planner_entry_content_type_idx").on(t.contentTypeId),
   ]
 )
 

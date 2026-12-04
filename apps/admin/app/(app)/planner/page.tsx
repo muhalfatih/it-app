@@ -18,12 +18,19 @@ import {
 import {
   applyMyWork,
   buildPlannerHref,
+  JENIS_ALL,
+  jenisOptions,
+  matchesJenis,
   parsePlannerParams,
   resolvePeriod,
   shiftPeriod,
   todayWib,
 } from "@/lib/planner/rules"
-import { listEntriesInPeriod, listStaff } from "@/lib/planner/queries"
+import {
+  listContentTypes,
+  listEntriesInPeriod,
+  listStaff,
+} from "@/lib/planner/queries"
 import type { Period } from "@/lib/planner/types"
 import {
   toCalendarEvents,
@@ -58,7 +65,11 @@ export default async function PlannerPage({
   const period = resolvePeriod(params)
   const canEdit = user.permissions.has("planner.ubah")
 
-  const all = await listEntriesInPeriod(period)
+  const [inPeriod, contentTypes] = await Promise.all([
+    listEntriesInPeriod(period),
+    listContentTypes(),
+  ])
+  const all = inPeriod.filter((e) => matchesJenis(e.contentType?.id ?? null, params.jenis))
   const entries = params.saya ? applyMyWork(all, user.id, period) : all
   const myWorkUserId = params.saya ? user.id : undefined
 
@@ -85,9 +96,11 @@ export default async function PlannerPage({
         <EmptyHeader>
           <EmptyTitle>Belum ada entri di periode ini</EmptyTitle>
           <EmptyDescription>
-            {params.saya
-              ? "Tidak ada penugasan untuk Anda. Matikan “Pekerjaan saya saja” untuk melihat semua entri."
-              : "Buat entri baru untuk mulai mengisi Planner."}
+            {params.jenis !== null
+              ? "Tidak ada entri dengan jenis konten ini. Pilih “Semua jenis” untuk melihat semua entri."
+              : params.saya
+                ? "Tidak ada penugasan untuk Anda. Matikan “Pekerjaan saya saja” untuk melihat semua entri."
+                : "Buat entri baru untuk mulai mengisi Planner."}
           </EmptyDescription>
         </EmptyHeader>
         {canEdit && (
@@ -136,6 +149,13 @@ export default async function PlannerPage({
         }
         saya={params.saya}
         sayaHref={href({ saya: !params.saya })}
+        jenis={{
+          active: params.jenis === null ? JENIS_ALL : String(params.jenis),
+          options: jenisOptions(contentTypes, params.jenis).map((o) => ({
+            ...o,
+            href: href({ jenis: o.jenis }),
+          })),
+        }}
         newHref={canEdit ? "/planner/baru" : null}
       />
       {body}

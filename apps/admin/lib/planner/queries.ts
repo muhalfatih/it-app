@@ -4,6 +4,7 @@ import { asc, eq, inArray, ne, sql } from "@workspace/db/orm"
 import {
   channel,
   contentCard,
+  contentType,
   plannerAssignment,
   plannerEntry,
   plannerEntryChannel,
@@ -20,11 +21,12 @@ import type { Period, PlannerEntry, StaffMember } from "./types"
 
 type EntryRow = typeof plannerEntry.$inferSelect
 
-/** Muat penugasan, kanal, dan tahap untuk entri-entri ini (3 query). */
+/** Muat penugasan, kanal, tahap, dan jenis konten untuk entri-entri ini (4 query). */
 export async function hydrate(rows: EntryRow[]): Promise<PlannerEntry[]> {
   if (rows.length === 0) return []
   const ids = rows.map((r) => r.id)
-  const [assignments, channels, cards] = await Promise.all([
+  const typeIds = [...new Set(rows.flatMap((r) => (r.contentTypeId ? [r.contentTypeId] : [])))]
+  const [assignments, channels, cards, types] = await Promise.all([
     db
       .select({
         id: plannerAssignment.id,
@@ -55,6 +57,12 @@ export async function hydrate(rows: EntryRow[]): Promise<PlannerEntry[]> {
       .select({ entryId: contentCard.entryId, stage: contentCard.stage })
       .from(contentCard)
       .where(inArray(contentCard.entryId, ids)),
+    typeIds.length
+      ? db
+          .select({ id: contentType.id, name: contentType.name })
+          .from(contentType)
+          .where(inArray(contentType.id, typeIds))
+      : [],
   ])
   return rows.map((r) => ({
     id: r.id,
@@ -62,6 +70,7 @@ export async function hydrate(rows: EntryRow[]): Promise<PlannerEntry[]> {
     activityStart: r.activityStart,
     activityEnd: r.activityEnd,
     publishDate: r.publishDate,
+    contentType: types.find((t) => t.id === r.contentTypeId) ?? null,
     updatedAt: r.updatedAt.toISOString(),
     stage: (cards.find((c) => c.entryId === r.id)?.stage ?? "ide") as ContentStage,
     assignments: assignments
@@ -131,11 +140,13 @@ export async function listFormOptions(): Promise<{
   people: ActiveOption[]
   taskTypes: ActiveOption[]
   channels: { id: number; name: string; active: boolean }[]
+  contentTypes: { id: number; name: string; active: boolean }[]
 }> {
-  const [staff, types, channels] = await Promise.all([
+  const [staff, types, channels, contentTypes] = await Promise.all([
     listStaff(),
     db.select().from(taskType).orderBy(asc(taskType.name)),
     db.select().from(channel).orderBy(asc(channel.name)),
+    listContentTypes(),
   ])
   return {
     people: staff.map((s) => ({
@@ -153,7 +164,45 @@ export async function listFormOptions(): Promise<{
       name: c.name,
       active: c.active,
     })),
+    contentTypes,
   }
+}
+
+/** Semua jenis konten (aktif dan nonaktif), urut nama. */
+export function listContentTypes() {
+  return db
+    .select({ id: contentType.id, name: contentType.name, active: contentType.active })
+    .from(contentType)
+    .orderBy(asc(contentType.name))
+}
+
+/**
+ * Rekap jumlah konten per jenis menurut tanggal tayang (inklusif).
+ * Baris `id: null` = konten tanpa jenis.
+ */
+export async function countByContentType(
+  start: string,
+  end: string
+): Promise<{ id: number | null; name: string | null; active: boolean; total: number }[]> {
+  const rows = await db
+    .select({
+      id: plannerEntry.contentTypeId,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(plannerEntry)
+    .where(
+      sql`${plannerEntry.publishDate} >= ${start} and ${plannerEntry.publishDate} <= ${end}`
+    )
+    .groupBy(plannerEntry.contentTypeId)
+  const types = await listContentTypes()
+  const count = new Map(rows.map((r) => [r.id, r.total]))
+  // Jenis aktif selalu tampil (meski 0); jenis nonaktif hanya bila ada kontennya.
+  return [
+    ...types
+      .filter((t) => t.active || count.has(t.id))
+      .map((t) => ({ ...t, total: count.get(t.id) ?? 0 })),
+    { id: null, name: null, active: true, total: count.get(null) ?? 0 },
+  ]
 }
 
 /** Pilihan formulir: hanya yang aktif, ditambah nilai yang sudah dipakai entri ini. */
@@ -163,6 +212,9 @@ export async function loadFormOptions(entry?: PlannerEntry) {
   const usedTypes = new Set(entry?.assignments.map((a) => String(a.taskTypeId)))
   const usedChannels = new Set(entry?.channels.map((c) => c.id))
   return {
+    contentTypes: o.contentTypes
+      .filter((t) => t.active || t.id === entry?.contentType?.id)
+      .map(({ id, name }) => ({ id, name })),
     people: o.people
       .filter((p) => p.active || usedPeople.has(p.value))
       .map(({ value, label }) => ({ value, label })),

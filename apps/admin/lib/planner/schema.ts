@@ -29,6 +29,14 @@ export const entryInputSchema = z
     activityStart: isoDate("Tanggal kegiatan tidak valid").nullable(),
     activityEnd: isoDate("Tanggal kegiatan tidak valid").nullable(),
     publishDate: isoDate("Tanggal tayang wajib diisi"),
+    /** Jenis konten media sosial; opsional (null = bukan konten media sosial). */
+    contentTypeId: z
+      .number()
+      .int()
+      .positive()
+      .max(2_147_483_647)
+      .nullable()
+      .default(null),
     assignments: z
       .array(assignmentSchema)
       .min(1, { message: "Tambahkan minimal satu penugasan" }),

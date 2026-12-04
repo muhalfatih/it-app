@@ -13,7 +13,7 @@ import {
 
 import { parse, validId } from "@/lib/kanban/mutations"
 import { insertManagerTask, notifyTask, type Tx } from "@/lib/manager-task/mutations"
-import { deleteEntry } from "@/lib/planner/mutations"
+import { assertActiveContentType, deleteEntry } from "@/lib/planner/mutations"
 import { notify } from "@/lib/push/send"
 import { listReporters } from "@/lib/report/queries"
 import { removeObjects } from "@/lib/storage"
@@ -85,6 +85,7 @@ export async function createRequest(userId: string, raw: unknown): Promise<{ id:
         .where(eq(serviceRequest.rundownKey, input.rundownKey))
       if (used) throw new UserError("Berkas rundown sudah dipakai pengajuan lain")
     }
+    await assertActiveContentType(tx, input.contentTypeId)
     const [r] = await tx
       .insert(serviceRequest)
       .values({
@@ -94,6 +95,8 @@ export async function createRequest(userId: string, raw: unknown): Promise<{ id:
         unitId: input.unitId,
         waNumber: input.waNumber,
         feeAgreed: input.feeAgreed,
+        contentTypeId: input.contentTypeId,
+        contentTypeOther: input.contentTypeOther,
         requestedBy: userId,
         ...(rundown && {
           rundownKey: input.rundownKey,

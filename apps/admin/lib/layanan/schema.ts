@@ -45,10 +45,23 @@ export const requestInputSchema = z
       .max(20, { message: "Maksimal 20 kebutuhan SDM" }),
     rundownKey: z.string().nullable(),
     rundownName: z.string().nullable(),
+    /** Jenis konten media sosial (opsional): id dari daftar, atau teks bila memilih "Lainnya". */
+    contentTypeId: id.nullable().default(null),
+    contentTypeOther: z
+      .string()
+      .trim()
+      .min(2, { message: "Tulis jenis konten lainnya (minimal 2 karakter)" })
+      .max(60, { message: "Jenis konten lainnya maksimal 60 karakter" })
+      .nullable()
+      .default(null),
   })
   .refine((r) => r.endDate >= r.startDate, {
     message: "Tanggal selesai tidak boleh sebelum tanggal mulai",
     path: ["endDate"],
+  })
+  .refine((r) => r.contentTypeId === null || r.contentTypeOther === null, {
+    message: "Pilih satu jenis konten saja",
+    path: ["contentTypeOther"],
   })
 
 export type RequestInput = z.infer<typeof requestInputSchema>

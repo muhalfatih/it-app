@@ -49,6 +49,11 @@ export default async function EntriBaruPage({ searchParams }: Props) {
           start: r.startDate,
           end: r.endDate,
           taskTypeIds: needs,
+          // Jenis pilihan pengaju yang kini nonaktif tidak diisikan (server menolaknya).
+          contentTypeId: options.contentTypes.some((t) => t.id === r.contentType?.id)
+            ? r.contentType!.id
+            : null,
+          contentTypeOther: r.contentTypeOther,
         }}
       />
     </div>

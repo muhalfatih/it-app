@@ -4,14 +4,19 @@ import { z } from "zod"
 
 import { db } from "@workspace/db/client"
 import { asc, eq } from "@workspace/db/orm"
-import { building, channel, taskType, unit } from "@workspace/db/schema"
+import { building, channel, contentType, taskType, unit } from "@workspace/db/schema"
 
 import { UserError } from "@/lib/user-error"
 
 export type CrudResult<T = void> = { ok: true; data?: T } | { error: string }
 
 export { UserError }
-type Table = typeof unit | typeof building | typeof taskType | typeof channel
+type Table =
+  | typeof unit
+  | typeof building
+  | typeof taskType
+  | typeof channel
+  | typeof contentType
 
 export const nameSchema = z
   .string()

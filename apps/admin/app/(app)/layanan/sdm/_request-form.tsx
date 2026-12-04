@@ -64,7 +64,11 @@ type Rundown =
   | { status: "uploading"; name: string; progress: number }
   | { status: "done"; name: string; key: string }
 
-type Key = "activity" | "dates" | "unit" | "rundown" | "wa" | "needs" | "fee"
+type Key = "activity" | "dates" | "unit" | "contentType" | "rundown" | "wa" | "needs" | "fee"
+
+/** Nilai khusus Select jenis konten (id asli selalu angka). */
+const NO_TYPE = "tidak"
+const OTHER_TYPE = "lainnya"
 type Errors = Partial<Record<Key, string>>
 
 const PATH_TO_KEY: Record<string, Key> = {
@@ -75,16 +79,20 @@ const PATH_TO_KEY: Record<string, Key> = {
   waNumber: "wa",
   needs: "needs",
   feeAgreed: "fee",
+  contentTypeId: "contentType",
+  contentTypeOther: "contentType",
 }
 
 export function RequestForm({
   units,
   taskTypes,
+  contentTypes,
   rundownMimes,
   rundownMax,
 }: {
   units: Option[]
   taskTypes: Option[]
+  contentTypes: Option[]
   rundownMimes: string[]
   rundownMax: number
 }) {
@@ -97,6 +105,13 @@ export function RequestForm({
   const [startDate, setStartDate] = React.useState("")
   const [endDate, setEndDate] = React.useState("")
   const [unitId, setUnitId] = React.useState("")
+  const [contentTypeId, setContentTypeId] = React.useState(NO_TYPE)
+  const [contentTypeOther, setContentTypeOther] = React.useState("")
+  const contentTypeItems = [
+    { value: NO_TYPE, label: "Bukan untuk media sosial" },
+    ...contentTypes,
+    { value: OTHER_TYPE, label: "Lainnya" },
+  ]
   const [waNumber, setWaNumber] = React.useState("")
   const [needs, setNeeds] = React.useState<Assignment[]>([
     { id: "awal", personId: "", taskTypeId: "", taskTypeIds: [] },
@@ -179,6 +194,8 @@ export function RequestForm({
       needs: needs.map((n) => ({ taskTypeIds: (n.taskTypeIds ?? []).map(Number) })),
       rundownKey: rundown.status === "done" ? rundown.key : null,
       rundownName: rundown.status === "done" ? rundown.name : null,
+      contentTypeId: /^\d+$/.test(contentTypeId) ? Number(contentTypeId) : null,
+      contentTypeOther: contentTypeId === OTHER_TYPE ? contentTypeOther : null,
     })
     if (!parsed.success)
       for (const issue of parsed.error.issues) {
@@ -289,6 +306,51 @@ export function RequestForm({
               </SelectContent>
             </Select>
             <FieldError id={errorId("unit")}>{errors.unit}</FieldError>
+          </Field>
+
+          <Field data-invalid={invalid("contentType")}>
+            <FieldLabel htmlFor={`${formId}-content-type`}>Jenis konten</FieldLabel>
+            <Select
+              items={contentTypeItems}
+              value={contentTypeId}
+              onValueChange={(v) => setContentTypeId(v ?? NO_TYPE)}
+            >
+              <SelectTrigger
+                id={`${formId}-content-type`}
+                className="w-full sm:max-w-sm"
+                aria-describedby={`${formId}-content-type-desc`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {contentTypeItems.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FieldDescription id={`${formId}-content-type-desc`}>
+              Isi bila hasil liputan akan diunggah ke media sosial.
+            </FieldDescription>
+            {contentTypeId === OTHER_TYPE && (
+              <Input
+                id={`${formId}-content-type-other`}
+                name="jenis-konten-lainnya"
+                aria-label="Jenis konten lainnya"
+                placeholder="Mis. Wisuda…"
+                value={contentTypeOther}
+                onChange={(e) => setContentTypeOther(e.target.value)}
+                aria-invalid={invalid("contentType")}
+                aria-describedby={describedBy("contentType")}
+                maxLength={60}
+                autoComplete="off"
+                className="sm:max-w-sm"
+              />
+            )}
+            <FieldError id={errorId("contentType")}>{errors.contentType}</FieldError>
           </Field>
 
           <Field data-invalid={invalid("rundown")}>

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Pengajuan SDM" }
 
 export default async function PengajuanSdmPage() {
   await requirePermission("layanan.ajukan")
-  const { units, taskTypes } = await loadRequestFormOptions()
+  const { units, taskTypes, contentTypes } = await loadRequestFormOptions()
   const opt = (r: { id: number; name: string }) => ({
     value: String(r.id),
     label: r.name,
@@ -28,6 +28,7 @@ export default async function PengajuanSdmPage() {
       <RequestForm
         units={units.map(opt)}
         taskTypes={taskTypes.map(opt)}
+        contentTypes={contentTypes.map(opt)}
         rundownMimes={RUNDOWN_MIMES}
         rundownMax={RUNDOWN_MAX}
       />

@@ -170,6 +170,11 @@ const MENU: { title: string; items: Entry[] }[] = [
             permission: "setting.kelola",
           },
           {
+            title: "Jenis konten",
+            url: "/setting/jenis-konten",
+            permission: "setting.kelola",
+          },
+          {
             title: "Kanal output",
             url: "/setting/kanal",
             permission: "setting.kelola",

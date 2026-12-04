@@ -91,6 +91,11 @@ export default async function PengajuanDetailPage({ params }: Props) {
   const details: [string, ReactNode][] = [
     ["Tanggal kegiatan", rangeLabel(r.startDate, r.endDate)],
     ["Unit pengaju", r.unitName],
+    [
+      "Jenis konten",
+      r.contentType?.name ??
+        (r.contentTypeOther ? `Lainnya: ${r.contentTypeOther}` : "Bukan untuk media sosial"),
+    ],
     ["Pengaju", r.requestedBy.name],
     ["Nomor WhatsApp", r.waNumber],
     ["Dikirim", submittedAt.format(r.createdAt)],

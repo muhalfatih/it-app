@@ -7,7 +7,11 @@ import {
   buildPlannerHref,
   canDeleteEntry,
   inPeriod,
+  jenisOptions,
+  matchesJenis,
+  parseRecapRange,
   needsNameConfirm,
+  parseJenis,
   parsePlannerParams,
   resolvePeriod,
   shiftPeriod,
@@ -77,6 +81,47 @@ describe("aturan Planner", () => {
     )
     expect(parsePlannerParams({ saya: "0" }, ["sdm_khusus"]).saya).toBe(false)
     expect(parsePlannerParams({ saya: "1" }, ["manajer"]).saya).toBe(true)
+  })
+
+  it("parseJenis dan matchesJenis", () => {
+    expect(parseJenis("3")).toBe(3)
+    expect(parseJenis("tanpa")).toBe("tanpa")
+    for (const v of [undefined, "", "0", "-1", "abc", "99999999999", ["3"]])
+      expect(parseJenis(v)).toBeNull()
+    expect(matchesJenis(3, null)).toBe(true)
+    expect(matchesJenis(null, null)).toBe(true)
+    expect(matchesJenis(3, 3)).toBe(true)
+    expect(matchesJenis(4, 3)).toBe(false)
+    expect(matchesJenis(null, 3)).toBe(false)
+    expect(matchesJenis(null, "tanpa")).toBe(true)
+    expect(matchesJenis(3, "tanpa")).toBe(false)
+  })
+
+  it("parseRecapRange: rentang sah dipakai, selain itu bulan berjalan WIB", () => {
+    const now = new Date("2026-11-30T18:00:00Z") // 1 Des WIB
+    expect(parseRecapRange({ dari: "2026-11-01", sampai: "2026-11-15" }, now)).toEqual({
+      start: "2026-11-01",
+      end: "2026-11-15",
+    })
+    const month = { start: "2026-12-01", end: "2026-12-31" }
+    expect(parseRecapRange({}, now)).toEqual(month)
+    expect(parseRecapRange({ dari: "2026-11-15", sampai: "2026-11-01" }, now)).toEqual(month)
+    expect(parseRecapRange({ dari: "2026-02-30", sampai: "2026-03-01" }, now)).toEqual(month)
+  })
+
+  it("jenisOptions: jenis nonaktif hanya muncul bila sedang dipilih", () => {
+    const types = [
+      { id: 1, name: "Prestasi", active: true },
+      { id: 2, name: "Lama", active: false },
+    ]
+    expect(jenisOptions(types, null).map((o) => o.value)).toEqual(["semua", "1", "tanpa"])
+    expect(jenisOptions(types, 2).map((o) => o.value)).toEqual(["semua", "1", "2", "tanpa"])
+  })
+
+  it("buildPlannerHref membawa jenis hanya bila diisi", () => {
+    const p = parsePlannerParams({ jenis: "2" }, ["manajer"])
+    expect(buildPlannerHref(p, {})).toContain("jenis=2")
+    expect(buildPlannerHref(p, { jenis: null })).not.toContain("jenis")
   })
 
   it("inPeriod lewat kegiatan, penugasan, atau tayang saja", () => {
@@ -156,6 +201,7 @@ describe("aturan Planner", () => {
       tanggal: "2026-11-16",
       rentang: "pekan",
       saya: false,
+      jenis: null,
     } as const
     expect(buildPlannerHref(p, {})).toBe(
       "/planner?tampilan=kalender&tanggal=2026-11-16&saya=0"

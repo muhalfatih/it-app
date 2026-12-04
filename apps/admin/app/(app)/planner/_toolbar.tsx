@@ -8,6 +8,7 @@ import { buttonVariants } from "@workspace/ui/components/button"
 import { ButtonGroup } from "@workspace/ui/components/button-group"
 import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
+import { ContentTypeFilter } from "@workspace/ui/components/domain/content-type-filter"
 
 type PlannerToolbarProps = {
   title: string
@@ -20,6 +21,7 @@ type PlannerToolbarProps = {
   saya: boolean
   sayaHref: string
   newHref: string | null
+  jenis: { active: string; options: { value: string; label: string; href: string }[] }
 }
 
 /**
@@ -103,6 +105,12 @@ export function PlannerToolbar(props: PlannerToolbarProps) {
               </Link>
             </ButtonGroup>
           )}
+          <ContentTypeFilter
+            id="planner-jenis"
+            active={props.jenis.active}
+            options={props.jenis.options}
+            onChange={go}
+          />
           {/* Label membungkus switch: seluruh baris (min 44px) jadi area sentuh. */}
           <Label htmlFor="planner-saya" className="min-h-11 cursor-pointer">
             <Switch

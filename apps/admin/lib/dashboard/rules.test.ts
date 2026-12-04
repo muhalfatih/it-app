@@ -59,6 +59,7 @@ const entry = (
   activityStart: null,
   activityEnd: null,
   publishDate: "2026-12-30",
+  contentType: null,
   stage: "ide",
   updatedAt: "",
   channels: [],

@@ -35,6 +35,8 @@ export const unit = settingTable("unit")
 export const building = settingTable("building")
 /** Daftar penugasan (Take footage, Editing, …), juga dipakai Pengajuan SDM. */
 export const taskType = settingTable("task_type")
+/** Jenis konten media sosial (Testimoni, Prestasi, …); opsional di Planner dan Pengajuan SDM. */
+export const contentType = settingTable("content_type")
 
 /** Kanal output; kanal "Wajib link" harus diisi link saat dicentang Tayang. */
 export const channel = pgTable(

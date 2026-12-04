@@ -39,6 +39,8 @@ type ContentCardProps = {
   title: string
   /** Sudah diformat, mis. "Kam, 20 Nov". */
   publishDate: string
+  /** Nama jenis konten media sosial, bila diisi. */
+  contentType?: string
   channels: string[]
   assignees: { id: string; name: string }[]
   thumbnailUrl?: string
@@ -64,6 +66,7 @@ function initials(name: string) {
 function ContentCard({
   title,
   publishDate,
+  contentType,
   channels,
   assignees,
   thumbnailUrl,
@@ -82,6 +85,12 @@ function ContentCard({
             alt=""
             className="aspect-video w-full rounded-md object-cover"
           />
+        ) : null}
+        {contentType ? (
+          <span className="-mb-1.5 truncate text-xs text-muted-foreground">
+            <span className="sr-only">Jenis konten: </span>
+            {contentType}
+          </span>
         ) : null}
         <div className="flex items-start gap-2">
           {href ? (

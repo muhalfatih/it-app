@@ -5,6 +5,7 @@ import {
   channel,
   contentCard,
   contentCardMedia,
+  contentType,
   plannerAssignment,
   plannerEntry,
   plannerEntryChannel,
@@ -76,6 +77,17 @@ async function assertActive(
   }
 }
 
+/** Jenis konten yang baru dipilih wajib ada dan aktif (nilai lama boleh tetap meski nonaktif). */
+export async function assertActiveContentType(tx: Tx, id: number | null) {
+  if (id === null) return
+  const [row] = await tx
+    .select({ active: contentType.active })
+    .from(contentType)
+    .where(eq(contentType.id, id))
+  if (!row) throw new UserError("Jenis konten tidak valid")
+  if (!row.active) throw new UserError("Jenis konten sudah dinonaktifkan")
+}
+
 const assignmentValues = (a: EntryInput["assignments"][number]) => ({
   userId: a.personId,
   taskTypeId: Number(a.taskTypeId),
@@ -112,6 +124,7 @@ export async function createEntry(
       taskTypes: input.assignments.map((a) => Number(a.taskTypeId)),
       channels: input.channelIds,
     })
+    await assertActiveContentType(tx, input.contentTypeId)
     const [entry] = await tx
       .insert(plannerEntry)
       .values({
@@ -119,6 +132,7 @@ export async function createEntry(
         activityStart: input.activityStart,
         activityEnd: input.activityEnd,
         publishDate: input.publishDate,
+        contentTypeId: input.contentTypeId,
         createdBy: userId,
       })
       .returning({ id: plannerEntry.id })
@@ -164,6 +178,7 @@ export async function updateEntry(
       .select({
         id: plannerEntry.id,
         name: plannerEntry.name,
+        contentTypeId: plannerEntry.contentTypeId,
         updatedAt: plannerEntry.updatedAt,
       })
       .from(plannerEntry)
@@ -219,6 +234,8 @@ export async function updateEntry(
     const oldChannelIds = new Set(oldChannels.map((c) => c.channelId))
     check.channels = input.channelIds.filter((c) => !oldChannelIds.has(c))
     await assertActive(tx, check)
+    if (input.contentTypeId !== entry.contentTypeId)
+      await assertActiveContentType(tx, input.contentTypeId)
 
     await tx
       .update(plannerEntry)
@@ -227,6 +244,7 @@ export async function updateEntry(
         activityStart: input.activityStart,
         activityEnd: input.activityEnd,
         publishDate: input.publishDate,
+        contentTypeId: input.contentTypeId,
       })
       .where(eq(plannerEntry.id, id))
     const removed = oldRows.map((r) => r.id).filter((x) => !keptIds.has(x))

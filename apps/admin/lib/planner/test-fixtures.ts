@@ -21,6 +21,7 @@ export function entry(patch: Partial<PlannerEntry> = {}): PlannerEntry {
     activityStart: null,
     activityEnd: null,
     publishDate: "2026-10-07",
+    contentType: null,
     stage: "ide",
     updatedAt: "2026-10-01T00:00:00.000Z",
     assignments: [a()],

@@ -58,7 +58,9 @@ const IZIN_HALAMAN: Record<string, Permission[]> = {
   "app/(app)/planner/[id]/page.tsx": ["planner.lihat"],
   // Entri dari `?pengajuan=` sekaligus menyetujui pengajuan SDM, jadi dua izin.
   "app/(app)/planner/baru/page.tsx": ["layanan.setujui_sdm", "planner.ubah"],
+  "app/(app)/konten/rekap/page.tsx": ["kanban.lihat"],
   "app/(app)/setting/akun/page.tsx": ["setting.kelola"],
+  "app/(app)/setting/jenis-konten/page.tsx": ["setting.kelola"],
   "app/(app)/setting/kanal/page.tsx": ["setting.kelola"],
   "app/(app)/setting/penugasan/page.tsx": ["setting.kelola"],
   "app/(app)/setting/tugas-rutin/page.tsx": ["setting.kelola"],
@@ -131,6 +133,8 @@ const IZIN_AKSI: Record<string, Permission> = {
   "app/(app)/setting/akun/actions.ts:setDisabledAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:searchSimtamaAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:createFromSimtamaAction": "setting.kelola",
+  "app/(app)/setting/jenis-konten/actions.ts:addContentType": "setting.kelola",
+  "app/(app)/setting/jenis-konten/actions.ts:updateContentType": "setting.kelola",
   "app/(app)/setting/kanal/actions.ts:addChannel": "setting.kelola",
   "app/(app)/setting/kanal/actions.ts:updateChannel": "setting.kelola",
   "app/(app)/setting/penugasan/actions.ts:addTaskType": "setting.kelola",

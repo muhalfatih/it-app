@@ -71,6 +71,9 @@ const COLUMNS: ColumnDef<DataGridFeatures, ListRow>[] = [
         >
           {row.original.name}
         </Link>
+        {row.original.contentType && (
+          <span className="truncate text-xs text-muted-foreground">{row.original.contentType}</span>
+        )}
       </div>
     ),
     size: 260,

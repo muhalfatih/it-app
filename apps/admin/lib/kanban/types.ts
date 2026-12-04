@@ -8,6 +8,7 @@ export type BoardCard = {
   stage: ContentStage
   name: string
   publishDate: IsoDate
+  contentType: { id: number; name: string } | null
   channels: { id: number; name: string }[]
   /** Unik per orang, urut kemunculan penugasan. */
   assignees: { id: string; name: string }[]

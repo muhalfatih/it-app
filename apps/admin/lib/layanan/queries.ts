@@ -3,6 +3,7 @@ import type { Permission } from "@workspace/auth/permissions"
 import { db } from "@workspace/db/client"
 import { asc, desc, eq, sql } from "@workspace/db/orm"
 import {
+  contentType,
   managerTask,
   managerTaskAssignee,
   plannerAssignment,
@@ -40,6 +41,9 @@ export type RequestView = {
   createdAt: Date
   rundown: { name: string; mime: string; size: number } | null
   staff: StaffLine[]
+  /** Jenis konten pilihan pengaju; `contentTypeOther` = isian "Lainnya". */
+  contentType: { id: number; name: string } | null
+  contentTypeOther: string | null
 }
 
 export type RequestListRow = {
@@ -113,10 +117,16 @@ export async function getRequestFor(
 ): Promise<RequestView | null> {
   if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) return null
   const [row] = await db
-    .select({ r: serviceRequest, unitName: unit.name, requesterName: user.name })
+    .select({
+      r: serviceRequest,
+      unitName: unit.name,
+      requesterName: user.name,
+      contentTypeName: contentType.name,
+    })
     .from(serviceRequest)
     .innerJoin(unit, eq(unit.id, serviceRequest.unitId))
     .innerJoin(user, eq(user.id, serviceRequest.requestedBy))
+    .leftJoin(contentType, eq(contentType.id, serviceRequest.contentTypeId))
     .where(eq(serviceRequest.id, id))
   if (!row) return null
   const { r } = row
@@ -149,6 +159,11 @@ export async function getRequestFor(
       ? { name: r.rundownName ?? "", mime: r.rundownMime ?? "", size: r.rundownSize ?? 0 }
       : null,
     staff,
+    contentType:
+      r.contentTypeId !== null && row.contentTypeName !== null
+        ? { id: r.contentTypeId, name: row.contentTypeName }
+        : null,
+    contentTypeOther: r.contentTypeOther,
   }
 }
 
@@ -211,13 +226,18 @@ export async function listRequests(status?: ServiceStatus): Promise<RequestListR
 /** Unit & jenis tugas aktif untuk formulir pengajuan. */
 export async function loadRequestFormOptions() {
   const pick = { id: unit.id, name: unit.name }
-  const [units, taskTypes] = await Promise.all([
+  const [units, taskTypes, contentTypes] = await Promise.all([
     db.select(pick).from(unit).where(eq(unit.active, true)).orderBy(asc(unit.name)),
     db
       .select({ id: taskType.id, name: taskType.name })
       .from(taskType)
       .where(eq(taskType.active, true))
       .orderBy(asc(taskType.name)),
+    db
+      .select({ id: contentType.id, name: contentType.name })
+      .from(contentType)
+      .where(eq(contentType.active, true))
+      .orderBy(asc(contentType.name)),
   ])
-  return { units, taskTypes }
+  return { units, taskTypes, contentTypes }
 }

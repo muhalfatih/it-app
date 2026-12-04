@@ -152,6 +152,8 @@ export default async function KartuPage({ params }: Props) {
               <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
                 <dt className="text-muted-foreground">Tanggal tayang</dt>
                 <dd className="tabular-nums">{day(card.publishDate)}</dd>
+                <dt className="text-muted-foreground">Jenis konten</dt>
+                <dd>{card.contentType?.name ?? "Bukan konten media sosial"}</dd>
                 {card.activity && (
                   <>
                     <dt className="text-muted-foreground">Kegiatan</dt>

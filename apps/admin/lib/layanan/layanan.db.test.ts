@@ -109,7 +109,7 @@ describe.skipIf(!TEST_DB)("pengajuan SDM (database uji)", () => {
 
   beforeEach(async () => {
     await dbm.db.execute(
-      orm.sql`truncate table "user", task_type, unit, channel cascade`
+      orm.sql`truncate table "user", task_type, unit, channel, content_type cascade`
     )
     boss = (await mk("uji.boss", ["manajer"])).id
     await accounts.transferManager(boss, { allowUnlinked: true })
@@ -136,6 +136,44 @@ describe.skipIf(!TEST_DB)("pengajuan SDM (database uji)", () => {
       .orderBy(tables.serviceRequestStaff.position)
     expect(needs.map((n) => n.taskTypeId)).toEqual([edit, dok])
     expect((await load(id))?.waNumber).toBe("08123456789")
+  })
+
+  it("createRequest: jenis konten opsional, dari daftar atau Lainnya", async () => {
+    const [testimoni, lama] = await dbm.db
+      .insert(tables.contentType)
+      .values([{ name: "Testimoni" }, { name: "Lama", active: false }])
+      .returning()
+    const viewer = { id: pengaju, permissions: new Set(perms.permissionsFor([])) }
+
+    const a = await mut.createRequest(pengaju, request({ contentTypeId: testimoni!.id }))
+    expect(await qry.getRequestFor(viewer, a.id)).toMatchObject({
+      contentType: { id: testimoni!.id, name: "Testimoni" },
+      contentTypeOther: null,
+    })
+    const b = await mut.createRequest(pengaju, request({ contentTypeOther: "  Wisuda " }))
+    expect(await qry.getRequestFor(viewer, b.id)).toMatchObject({
+      contentType: null,
+      contentTypeOther: "Wisuda",
+    })
+    const c = await mut.createRequest(pengaju, request())
+    expect(await load(c.id)).toMatchObject({ contentTypeId: null, contentTypeOther: null })
+
+    await expect(
+      mut.createRequest(pengaju, request({ contentTypeId: lama!.id }))
+    ).rejects.toBeInstanceOf(UserError)
+    // Keduanya sekaligus ditolak validasi, dan database pun menolaknya.
+    await expect(
+      mut.createRequest(
+        pengaju,
+        request({ contentTypeId: testimoni!.id, contentTypeOther: "Wisuda" })
+      )
+    ).rejects.toBeInstanceOf(UserError)
+    await expect(
+      dbm.db
+        .update(tables.serviceRequest)
+        .set({ contentTypeId: testimoni!.id, contentTypeOther: "x" })
+        .where(orm.eq(tables.serviceRequest.id, c.id))
+    ).rejects.toThrow()
   })
 
   it("createRequest: satu SDM boleh lebih dari satu jenis tugas", async () => {

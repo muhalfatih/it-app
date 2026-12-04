@@ -68,6 +68,7 @@ import {
 import { SettingList } from "@workspace/ui/components/domain/setting-list"
 import type { SettingRow } from "@workspace/ui/components/domain/setting-list"
 import { ThemeToggle } from "@workspace/ui/components/domain/theme-toggle"
+import { ContentTypeFilter } from "@workspace/ui/components/domain/content-type-filter"
 import { Badge } from "@workspace/ui/components/reui/badge"
 import {
   Frame,
@@ -114,6 +115,7 @@ function Block({
 
 export function MiscDemo() {
   const [kanal, setKanal] = React.useState(KANAL)
+  const [jenis, setJenis] = React.useState("semua")
   return (
     <div className="grid min-w-0 gap-6 md:grid-cols-2">
       <Block title="Checkbox & label">
@@ -338,6 +340,21 @@ export function MiscDemo() {
           </div>
         </Block>
       </div>
+
+      <Block title="Filter jenis konten">
+        <ContentTypeFilter
+          id="galeri-jenis"
+          active={jenis}
+          options={[
+            { value: "semua", label: "Semua jenis", href: "semua" },
+            { value: "1", label: "Prestasi", href: "1" },
+            { value: "2", label: "Testimoni", href: "2" },
+            { value: "tanpa", label: "Tanpa jenis", href: "tanpa" },
+          ]}
+          // Di halaman asli `href` dipakai router.push; di galeri cukup ganti nilai.
+          onChange={setJenis}
+        />
+      </Block>
 
       <div className="md:col-span-2">
         <SettingList

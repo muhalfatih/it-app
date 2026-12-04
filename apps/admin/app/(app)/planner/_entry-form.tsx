@@ -37,6 +37,14 @@ import {
   FieldTitle,
 } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { Textarea } from "@workspace/ui/components/textarea"
 
@@ -50,10 +58,17 @@ export type FormOptions = {
   people: Option[]
   taskTypes: Option[]
   channels: { id: number; name: string }[]
+  contentTypes: { id: number; name: string }[]
 }
 
+/** Nilai Select untuk "tanpa jenis" (id asli selalu angka). */
+const NO_TYPE = "tidak"
+
 type Errors = Partial<
-  Record<"name" | "activity" | "publishDate" | "assignments" | "channelIds", string>
+  Record<
+    "name" | "activity" | "publishDate" | "assignments" | "channelIds" | "contentTypeId",
+    string
+  >
 >
 
 /** Peta galat zod ke kolom formulir (galat pertama per kolom). */
@@ -77,6 +92,9 @@ export type EntryApproval = {
   start: string
   end: string
   taskTypeIds: number[]
+  /** Jenis pilihan pengaju (bila masih aktif) dan isian "Lainnya" sebagai petunjuk. */
+  contentTypeId: number | null
+  contentTypeOther: string | null
 }
 
 export function EntryForm({
@@ -119,6 +137,14 @@ export function EntryForm({
   const [channelIds, setChannelIds] = React.useState<number[]>(
     entry?.channels.map((c) => c.id) ?? []
   )
+  const [contentTypeId, setContentTypeId] = React.useState(() => {
+    const id = entry ? entry.contentType?.id : approval?.contentTypeId
+    return id ? String(id) : NO_TYPE
+  })
+  const contentTypeItems = [
+    { value: NO_TYPE, label: "Bukan konten media sosial" },
+    ...options.contentTypes.map((t) => ({ value: String(t.id), label: t.name })),
+  ]
   const [approvalNote, setApprovalNote] = React.useState("")
   const [errors, setErrors] = React.useState<Errors>({})
   const [serverError, setServerError] = React.useState<string | null>(null)
@@ -127,7 +153,7 @@ export function EntryForm({
 
   const formRef = React.useRef<HTMLFormElement>(null)
   // Formulir di-remount saat data server berubah, jadi nilai awal cukup diambil sekali.
-  const values = JSON.stringify([name, activityStart, activityEnd, publishDate, assignments, channelIds, approvalNote])
+  const values = JSON.stringify([name, activityStart, activityEnd, publishDate, contentTypeId, assignments, channelIds, approvalNote])
   const [initialValues] = React.useState(values)
   const dirty = values !== initialValues
 
@@ -148,6 +174,7 @@ export function EntryForm({
       activityStart: activityStart || null,
       activityEnd: activityEnd || null,
       publishDate,
+      contentTypeId: contentTypeId === NO_TYPE ? null : Number(contentTypeId),
       assignments,
       channelIds,
     })
@@ -212,6 +239,44 @@ export function EntryForm({
               autoComplete="off"
             />
             <FieldError id={errorId("name")}>{errors.name}</FieldError>
+          </Field>
+
+          <Field data-invalid={invalid("contentTypeId")}>
+            <FieldLabel htmlFor={`${formId}-content-type`}>Jenis konten</FieldLabel>
+            <Select
+              items={contentTypeItems}
+              value={contentTypeId}
+              onValueChange={(v) => setContentTypeId(v ?? NO_TYPE)}
+              disabled={readOnly || pending}
+            >
+              <SelectTrigger
+                id={`${formId}-content-type`}
+                className="w-full sm:max-w-sm"
+                aria-invalid={invalid("contentTypeId")}
+                aria-describedby={
+                  [`${formId}-content-type-desc`, describedBy("contentTypeId")]
+                    .filter(Boolean)
+                    .join(" ")
+                }
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {contentTypeItems.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FieldDescription id={`${formId}-content-type-desc`}>
+              {approval?.contentTypeOther
+                ? `Pengaju menulis “Lainnya: ${approval.contentTypeOther}”. Pilih jenis yang paling cocok, atau tambahkan jenis baru di Setting.`
+                : "Untuk konten media sosial; dipakai di filter dan rekap konten."}
+            </FieldDescription>
+            <FieldError id={errorId("contentTypeId")}>{errors.contentTypeId}</FieldError>
           </Field>
 
           <Field data-invalid={invalid("activity")}>

@@ -38,6 +38,11 @@ import {
 import { allowedMoves } from "@/lib/kanban/rules"
 import type { BoardCard } from "@/lib/kanban/types"
 
+import {
+  ContentTypeFilter,
+  type ContentTypeFilterOption,
+} from "@workspace/ui/components/domain/content-type-filter"
+
 import { moveCardAction } from "./actions"
 import { NoteDialog } from "./_note-dialog"
 
@@ -52,10 +57,15 @@ export function Board({
   cards,
   permissions,
   allPublished,
+  publishedHrefs,
+  jenis,
 }: {
   cards: BoardItem[]
   permissions: Permission[]
   allPublished: boolean
+  /** Tautan toggle "30 hari"/"Semua" di kolom Telah Tayang, filter lain tetap. */
+  publishedHrefs: { recent: string; all: string }
+  jenis: { active: string; options: ContentTypeFilterOption[] }
 }) {
   const isMobile = useIsMobile()
   const router = useRouter()
@@ -125,6 +135,12 @@ export function Board({
 
   return (
     <>
+      <ContentTypeFilter
+        id="konten-jenis"
+        active={jenis.active}
+        options={jenis.options}
+        onChange={(href) => router.push(href)}
+      />
       <div className="overflow-x-auto pb-2">
         <Kanban
           value={columns}
@@ -160,8 +176,8 @@ export function Board({
                           if (v[0])
                             router.push(
                               v[0] === "semua"
-                                ? "/konten?tayang=semua"
-                                : "/konten"
+                                ? publishedHrefs.all
+                                : publishedHrefs.recent
                             )
                         }}
                         variant="outline"
@@ -202,6 +218,7 @@ export function Board({
                             href={`/konten/${card.id}`}
                             thumbnailUrl={card.thumbnailUrl ?? undefined}
                             publishDate={card.publishLabel}
+                            contentType={card.contentType?.name}
                             channels={card.channels.map((c) => c.name)}
                             assignees={card.assignees}
                             locked={LOCKED.includes(card.stage)}

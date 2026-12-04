@@ -51,7 +51,61 @@ export function parsePlannerParams(
     tampilan === "daftar" && sp.rentang === "bulan" ? "bulan" : "pekan"
   const saya =
     sp.saya === "1" ? true : sp.saya === "0" ? false : defaultMyWorkOnly(roles)
-  return { tampilan, tanggal: validDate(sp.tanggal) ?? todayWib(now), rentang, saya }
+  return {
+    tampilan,
+    tanggal: validDate(sp.tanggal) ?? todayWib(now),
+    rentang,
+    saya,
+    jenis: parseJenis(sp.jenis),
+  }
+}
+
+/** Parameter `?jenis=`: id jenis konten, "tanpa", atau null (semua) untuk nilai lain. */
+export function parseJenis(
+  value: string | string[] | undefined
+): PlannerParams["jenis"] {
+  if (value === "tanpa") return "tanpa"
+  if (typeof value !== "string" || !/^\d{1,10}$/.test(value)) return null
+  const n = Number(value)
+  return n >= 1 && n <= 2_147_483_647 ? n : null
+}
+
+/** Rentang rekap `?dari=&sampai=` (tanggal tayang, inklusif); bawaan = bulan berjalan (WIB). */
+export function parseRecapRange(
+  sp: Record<string, string | string[] | undefined>,
+  now: Date = new Date()
+): { start: IsoDate; end: IsoDate } {
+  const start = validDate(sp.dari)
+  const end = validDate(sp.sampai)
+  if (start && end && end >= start) return { start, end }
+  const { start: s, end: e } = resolvePeriod({ tanggal: todayWib(now), rentang: "bulan" })
+  return { start: s, end: e }
+}
+
+/** Nilai Select filter untuk "semua jenis". */
+export const JENIS_ALL = "semua"
+
+/** Pilihan filter jenis: semua, jenis aktif (plus jenis nonaktif yang sedang dipilih), tanpa jenis. */
+export function jenisOptions(
+  types: { id: number; name: string; active: boolean }[],
+  active: PlannerParams["jenis"]
+): { value: string; label: string; jenis: PlannerParams["jenis"] }[] {
+  return [
+    { value: JENIS_ALL, label: "Semua jenis", jenis: null },
+    ...types
+      .filter((t) => t.active || t.id === active)
+      .map((t) => ({ value: String(t.id), label: t.name, jenis: t.id })),
+    { value: "tanpa", label: "Tanpa jenis", jenis: "tanpa" },
+  ]
+}
+
+/** Filter jenis konten; "tanpa" = konten yang jenisnya belum diisi. */
+export function matchesJenis(
+  contentTypeId: number | null,
+  jenis: PlannerParams["jenis"]
+): boolean {
+  if (jenis === null) return true
+  return jenis === "tanpa" ? contentTypeId === null : contentTypeId === jenis
 }
 
 export function resolvePeriod(
@@ -143,5 +197,6 @@ export function buildPlannerHref(
   const q = new URLSearchParams({ tampilan: p.tampilan, tanggal: p.tanggal })
   if (p.tampilan === "daftar") q.set("rentang", p.rentang)
   q.set("saya", p.saya ? "1" : "0")
+  if (p.jenis !== null) q.set("jenis", String(p.jenis))
   return `/planner?${q}`
 }

@@ -14,7 +14,7 @@ import {
   unique,
 } from "drizzle-orm/pg-core"
 
-import { building, taskType, unit } from "./app"
+import { building, contentType, taskType, unit } from "./app"
 import { user } from "./auth"
 import { plannerEntry } from "./planner"
 
@@ -56,6 +56,11 @@ export const serviceRequest = pgTable(
     rundownName: text("rundown_name"),
     rundownMime: text("rundown_mime"),
     rundownSize: integer("rundown_size"),
+    /** Jenis konten pilihan pengaju (opsional); atau `contentTypeOther` bila memilih "Lainnya". */
+    contentTypeId: integer("content_type_id").references(() => contentType.id, {
+      onDelete: "restrict",
+    }),
+    contentTypeOther: text("content_type_other"),
     status: text("status").notNull().default("diajukan"),
     followUp: text("follow_up"),
     plannerEntryId: integer("planner_entry_id").references(
@@ -84,6 +89,10 @@ export const serviceRequest = pgTable(
     unique("service_request_planner_entry_id_unique").on(t.plannerEntryId),
     check("service_request_dates_check", sql`${t.endDate} >= ${t.startDate}`),
     check("service_request_fee_check", sql`${t.feeAgreed} = true`),
+    check(
+      "service_request_content_type_check",
+      sql`${t.contentTypeId} is null or ${t.contentTypeOther} is null`
+    ),
     check(
       "service_request_status_check",
       sql`${t.status} in (${inList(SERVICE_STATUSES)})`

@@ -14,6 +14,7 @@ export type PlannerEventData = { entryId: number; kind: "tugas" | "tayang" }
 export type ListRow = {
   id: number
   name: string
+  contentType: string | null
   activity: string | null
   assignments: string
   channels: string[]
@@ -38,6 +39,7 @@ export function toListRows(entries: PlannerEntry[]): ListRow[] {
   return sortEntries(entries).map((e) => ({
     id: e.id,
     name: e.name,
+    contentType: e.contentType?.name ?? null,
     activity:
       e.activityStart && e.activityEnd
         ? rangeText(e.activityStart, e.activityEnd)

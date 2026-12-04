@@ -52,7 +52,7 @@ describe.skipIf(!TEST_DB)("planner (database uji)", () => {
   beforeEach(async () => {
     const { db } = dbm
     await db.execute(
-      orm.sql`truncate table "user", task_type, channel cascade`
+      orm.sql`truncate table "user", task_type, channel, content_type cascade`
     )
     admin = (await mk("uji.boss", ["manajer"])).id
     await accounts.transferManager(admin, { allowUnlinked: true })
@@ -89,6 +89,48 @@ describe.skipIf(!TEST_DB)("planner (database uji)", () => {
   const count = async (
     t: typeof tables.plannerEntry | typeof tables.contentCard
   ) => (await dbm.db.select({ n: orm.count() }).from(t))[0]!.n
+
+  it("jenis konten: disimpan, nonaktif ditolak kecuali nilai lama, dan direkap", async () => {
+    const [prestasi, lama] = await dbm.db
+      .insert(tables.contentType)
+      .values([{ name: "Prestasi" }, { name: "Lama" }])
+      .returning()
+    const { id } = await mut.createEntry(input({ contentTypeId: prestasi!.id }), admin)
+    await mut.createEntry(input({ name: "Tanpa jenis" }), admin)
+    expect((await qry.getEntry(id))!.contentType).toEqual({ id: prestasi!.id, name: "Prestasi" })
+
+    await dbm.db
+      .update(tables.contentType)
+      .set({ active: false })
+      .where(orm.eq(tables.contentType.id, lama!.id))
+    await expect(
+      mut.createEntry(input({ name: "Baru", contentTypeId: lama!.id }), admin)
+    ).rejects.toThrow("Jenis konten sudah dinonaktifkan")
+
+    // Jenis lama yang kemudian dinonaktifkan tetap boleh dipertahankan saat entri diubah.
+    await dbm.db
+      .update(tables.contentType)
+      .set({ active: false })
+      .where(orm.eq(tables.contentType.id, prestasi!.id))
+    const e = (await qry.getEntry(id))!
+    await mut.updateEntry(id, admin, input({ name: "Diubah", contentTypeId: prestasi!.id }), e.updatedAt)
+
+    const recap = await qry.countByContentType("2026-11-01", "2026-11-30")
+    expect(recap).toEqual([
+      { id: prestasi!.id, name: "Prestasi", active: false, total: 1 },
+      { id: null, name: null, active: true, total: 1 },
+    ])
+    expect(await qry.countByContentType("2026-12-01", "2026-12-31")).toEqual([
+      { id: null, name: null, active: true, total: 0 },
+    ])
+
+    const { listBoard } = await import("@/lib/kanban/queries")
+    const names = async (jenis: number | "tanpa" | null) =>
+      (await listBoard({ allPublished: true, jenis })).map((c) => c.name)
+    expect(await names(prestasi!.id)).toEqual(["Diubah"])
+    expect(await names("tanpa")).toEqual(["Tanpa jenis"])
+    expect((await names(null)).sort()).toEqual(["Diubah", "Tanpa jenis"])
+  })
 
   it("createEntry membuat kartu tahap ide; tanpa kanal ditolak tanpa sisa baris", async () => {
     const { id } = await mut.createEntry(input(), admin)

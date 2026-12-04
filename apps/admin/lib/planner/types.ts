@@ -18,6 +18,7 @@ export type PlannerEntry = {
   activityStart: IsoDate | null
   activityEnd: IsoDate | null
   publishDate: IsoDate
+  contentType: { id: number; name: string } | null
   stage: ContentStage
   /** ISO instan; versi untuk mendeteksi formulir basi. */
   updatedAt: string
@@ -35,6 +36,8 @@ export type PlannerParams = {
   tanggal: IsoDate
   rentang: "pekan" | "bulan"
   saya: boolean
+  /** Filter jenis konten: id, "tanpa" (belum diisi), atau null (semua). */
+  jenis: number | "tanpa" | null
 }
 
 export type StaffMember = { id: string; name: string; disabled: boolean }

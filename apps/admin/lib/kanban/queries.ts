@@ -1,6 +1,6 @@
 // Query Kanban (server-only).
 import { db } from "@workspace/db/client"
-import { alias, and, asc, count, desc, eq, inArray, sql } from "@workspace/db/orm"
+import { alias, and, asc, count, desc, eq, inArray, isNull, sql } from "@workspace/db/orm"
 import {
   channel,
   contentCard,
@@ -119,6 +119,7 @@ export async function getCard(id: number): Promise<CardDetail | null> {
     stage,
     name: row.entry.name,
     publishDate: row.entry.publishDate,
+    contentType: entry!.contentType,
     assignees: assigneesOf(entry!),
     publishedCount: channels.filter((c) => c.checkedAt !== null).length,
     thumbnailUrl: effectiveThumbnail(media, row.card.thumbnailMediaId),
@@ -153,15 +154,25 @@ export async function getCard(id: number): Promise<CardDetail | null> {
 /** Kartu papan; Telah Tayang hanya 30 hari terakhir kecuali allPublished. Urut tanggal tayang, lalu nama. */
 export async function listBoard(opts: {
   allPublished: boolean
+  /** Filter jenis konten: id, "tanpa", atau null (semua). */
+  jenis?: number | "tanpa" | null
 }): Promise<BoardCard[]> {
+  const jenis = opts.jenis ?? null
   const rows = await db
     .select({ entry: plannerEntry, cardId: contentCard.id, thumbnailMediaId: contentCard.thumbnailMediaId })
     .from(contentCard)
     .innerJoin(plannerEntry, eq(plannerEntry.id, contentCard.entryId))
     .where(
-      opts.allPublished
-        ? undefined
-        : sql`${contentCard.stage} <> 'tayang' or ${contentCard.stageChangedAt} >= now() - interval '30 days'`
+      and(
+        opts.allPublished
+          ? undefined
+          : sql`(${contentCard.stage} <> 'tayang' or ${contentCard.stageChangedAt} >= now() - interval '30 days')`,
+        jenis === null
+          ? undefined
+          : jenis === "tanpa"
+            ? isNull(plannerEntry.contentTypeId)
+            : eq(plannerEntry.contentTypeId, jenis)
+      )
     )
     .orderBy(asc(plannerEntry.publishDate), asc(plannerEntry.name))
   if (rows.length === 0) return []
@@ -190,6 +201,7 @@ export async function listBoard(opts: {
       stage: entry.stage,
       name: entry.name,
       publishDate: entry.publishDate,
+      contentType: entry.contentType,
       channels: entry.channels,
       assignees: assigneesOf(entry),
       publishedCount: publishedBy.get(r.cardId) ?? 0,
