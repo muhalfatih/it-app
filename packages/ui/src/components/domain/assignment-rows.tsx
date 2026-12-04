@@ -10,6 +10,18 @@ import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
 import { Calendar } from "@workspace/ui/components/calendar"
 import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from "@workspace/ui/components/combobox"
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -39,6 +51,8 @@ type Assignment = {
   id?: string
   personId: string
   taskTypeId: string
+  /** Mode `fields="type"`: satu SDM boleh punya beberapa jenis tugas. */
+  taskTypeIds?: string[]
   start?: string
   end?: string
 }
@@ -50,7 +64,7 @@ type AssignmentRowsProps = {
   taskTypes: Option[]
   /** Mode baca saja: sembunyikan kontrol tambah/hapus baris dan petunjuk ubah. */
   readOnly?: boolean
-  /** `"type"`: hanya jenis tugas per baris (formulir pengaju), tanpa orang/tanggal/durasi. */
+  /** `"type"`: hanya jenis tugas (≥1, di `taskTypeIds`) per SDM (formulir pengaju), tanpa orang/tanggal/durasi. */
   fields?: "all" | "type"
 }
 
@@ -137,6 +151,61 @@ function OptionSelect({
   )
 }
 
+function MultiOptionSelect({
+  label,
+  placeholder,
+  options,
+  value,
+  onValueChange,
+  autoFocus,
+}: {
+  label: string
+  placeholder: string
+  options: Option[]
+  value: string[]
+  onValueChange: (value: string[]) => void
+  autoFocus?: boolean
+}) {
+  const anchor = useComboboxAnchor()
+  const selected = options.filter((o) => value.includes(o.value))
+  return (
+    <Combobox
+      multiple
+      items={options}
+      value={selected}
+      onValueChange={(v: Option[]) => onValueChange(v.map((o) => o.value))}
+      isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
+    >
+      <ComboboxChips ref={anchor} className="min-w-0">
+        <ComboboxValue>
+          {(chosen: Option[]) => (
+            <>
+              {chosen.map((o) => (
+                <ComboboxChip key={o.value}>{o.label}</ComboboxChip>
+              ))}
+              <ComboboxChipsInput
+                aria-label={label}
+                autoFocus={autoFocus}
+                placeholder={chosen.length ? "" : placeholder}
+              />
+            </>
+          )}
+        </ComboboxValue>
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>Jenis tugas tidak ditemukan.</ComboboxEmpty>
+        <ComboboxList>
+          {(o: Option) => (
+            <ComboboxItem key={o.value} value={o}>
+              {o.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}
+
 /**
  * Penugasan multi-entry (spesifikasi §4.1) dengan editing inline: tiap sel langsung bisa diubah.
  * Satu orang boleh punya dua tugas atau lebih; rentang yang beririsan diberi tanda "Bentrok".
@@ -159,12 +228,17 @@ function AssignmentRows({
   const add = () => {
     const id = `${baseId}-baru-${counter.current++}`
     setFocusId(id)
-    onChange([...value, { id, personId: "", taskTypeId: "" }])
+    onChange([
+      ...value,
+      { id, personId: "", taskTypeId: "", ...(typeOnly && { taskTypeIds: [] }) },
+    ])
   }
   const personName = (id: string) =>
     people.find((p) => p.value === id)?.label ?? ""
   const isMissing = (r: Assignment) =>
-    typeOnly ? !r.taskTypeId : !r.personId || !r.taskTypeId || !r.start
+    typeOnly
+      ? !r.taskTypeIds?.length
+      : !r.personId || !r.taskTypeId || !r.start
   const incomplete = value.filter(isMissing).length
   const noun = typeOnly ? "kebutuhan SDM" : "penugasan"
 
@@ -222,14 +296,14 @@ function AssignmentRows({
                     <span className="text-sm text-muted-foreground tabular-nums">
                       SDM {n}
                     </span>
-                    <OptionSelect
+                    <MultiOptionSelect
                       label={`Jenis tugas, SDM ${n}`}
-                      placeholder="Pilih jenis"
+                      placeholder="Pilih satu atau lebih jenis"
                       options={taskTypes}
-                      value={row.taskTypeId}
+                      value={row.taskTypeIds ?? []}
                       autoFocus={key === focusId}
-                      onValueChange={(taskTypeId) =>
-                        update(index, { taskTypeId })
+                      onValueChange={(taskTypeIds) =>
+                        update(index, { taskTypeIds })
                       }
                     />
                     {readOnly ? (

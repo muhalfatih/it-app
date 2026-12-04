@@ -30,7 +30,17 @@ export const requestInputSchema = z
     }),
     feeAgreed: z.literal(true, { error: "Persetujuan fee wajib dicentang" }),
     needs: z
-      .array(z.object({ taskTypeId: id }))
+      .array(
+        z.object({
+          taskTypeIds: z
+            .array(id)
+            .min(1, { message: "Pilih minimal satu jenis tugas untuk setiap SDM" })
+            .max(10, { message: "Maksimal 10 jenis tugas per SDM" })
+            .refine((ids) => new Set(ids).size === ids.length, {
+              message: "Jenis tugas dalam satu SDM tidak boleh ganda",
+            }),
+        })
+      )
       .min(1, { message: "Tambahkan minimal satu kebutuhan SDM" })
       .max(20, { message: "Maksimal 20 kebutuhan SDM" }),
     rundownKey: z.string().nullable(),

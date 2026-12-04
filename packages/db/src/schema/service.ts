@@ -119,6 +119,8 @@ export const serviceRequestStaff = pgTable(
       .notNull()
       .references(() => serviceRequest.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
+    /** Nomor SDM (0-based); satu SDM boleh punya beberapa jenis tugas. DEFAULT 0 agar kode lama tetap bisa insert saat rollback. */
+    slot: integer("slot").notNull().default(0),
     taskTypeId: integer("task_type_id")
       .notNull()
       .references(() => taskType.id, { onDelete: "restrict" }),

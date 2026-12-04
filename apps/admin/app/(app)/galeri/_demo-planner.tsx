@@ -135,8 +135,8 @@ export function PlannerDemo() {
 /** `AssignmentRows` mode `fields="type"`: formulir pengaju Pengajuan SDM (jenis tugas saja). */
 export function NeedsDemo() {
   const [needs, setNeeds] = React.useState<Assignment[]>([
-    { id: "n1", personId: "", taskTypeId: "dokumentasi" },
-    { id: "n2", personId: "", taskTypeId: "" },
+    { id: "n1", personId: "", taskTypeId: "", taskTypeIds: ["dokumentasi", "editing"] },
+    { id: "n2", personId: "", taskTypeId: "", taskTypeIds: [] },
   ])
   return (
     <div className="max-w-xl">

@@ -71,6 +71,13 @@
       "when": 1795402291369,
       "tag": "0009_sso_only",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796350023068,
+      "tag": "0010_sdm_slot",
+      "breakpoints": true
     }
   ]
 }

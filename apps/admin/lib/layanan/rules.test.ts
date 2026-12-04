@@ -42,7 +42,7 @@ const base = {
   unitId: 1,
   waNumber: "0812-3456-7890",
   feeAgreed: true,
-  needs: [{ taskTypeId: 1 }],
+  needs: [{ taskTypeIds: [1] }],
   rundownKey: null,
   rundownName: null,
 }
@@ -54,7 +54,9 @@ describe("requestInputSchema", () => {
   })
   it.each([
     ["empty needs", { needs: [] }],
-    ["21 needs", { needs: Array.from({ length: 21 }, () => ({ taskTypeId: 1 })) }],
+    ["21 needs", { needs: Array.from({ length: 21 }, () => ({ taskTypeIds: [1] })) }],
+    ["SDM tanpa jenis", { needs: [{ taskTypeIds: [] }] }],
+    ["jenis ganda di satu SDM", { needs: [{ taskTypeIds: [1, 1] }] }],
     ["fee false", { feeAgreed: false }],
     ["end<start", { endDate: "2026-11-30" }],
     ["non-calendar", { startDate: "2026-02-30" }],

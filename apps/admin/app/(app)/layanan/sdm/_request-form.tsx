@@ -99,7 +99,7 @@ export function RequestForm({
   const [unitId, setUnitId] = React.useState("")
   const [waNumber, setWaNumber] = React.useState("")
   const [needs, setNeeds] = React.useState<Assignment[]>([
-    { id: "awal", personId: "", taskTypeId: "" },
+    { id: "awal", personId: "", taskTypeId: "", taskTypeIds: [] },
   ])
   const [feeAgreed, setFeeAgreed] = React.useState(false)
   const [rundown, setRundown] = React.useState<Rundown>({ status: "idle" })
@@ -165,8 +165,8 @@ export function RequestForm({
     setServerError(null)
     const found: Errors = {}
     if (!unitId) found.unit = "Pilih unit pengaju"
-    if (needs.some((n) => !n.taskTypeId))
-      found.needs = "Pilih jenis tugas untuk setiap SDM"
+    if (needs.some((n) => !n.taskTypeIds?.length))
+      found.needs = "Pilih minimal satu jenis tugas untuk setiap SDM"
     if (rundown.status === "uploading")
       found.rundown = "Tunggu unggahan rundown selesai"
     const parsed = requestInputSchema.safeParse({
@@ -176,7 +176,7 @@ export function RequestForm({
       unitId: Number(unitId),
       waNumber,
       feeAgreed,
-      needs: needs.map((n) => ({ taskTypeId: Number(n.taskTypeId) })),
+      needs: needs.map((n) => ({ taskTypeIds: (n.taskTypeIds ?? []).map(Number) })),
       rundownKey: rundown.status === "done" ? rundown.key : null,
       rundownName: rundown.status === "done" ? rundown.name : null,
     })
@@ -373,7 +373,7 @@ export function RequestForm({
               taskTypes={taskTypes}
             />
             <FieldDescription>
-              Pilih jenis tugas tiap SDM. Manajer memilih orangnya saat
+              Pilih satu atau lebih jenis tugas tiap SDM. Manajer memilih orangnya saat
               menyetujui.
             </FieldDescription>
             <FieldError id={errorId("needs")}>{errors.needs}</FieldError>

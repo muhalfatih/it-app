@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DB)("pengajuan SDM (database uji)", () => {
     unitId,
     waNumber: "0812 3456 789",
     feeAgreed: true,
-    needs: [{ taskTypeId: edit }, { taskTypeId: dok }],
+    needs: [{ taskTypeIds: [edit] }, { taskTypeIds: [dok] }],
     rundownKey: null,
     rundownName: null,
     ...patch,
@@ -138,6 +138,29 @@ describe.skipIf(!TEST_DB)("pengajuan SDM (database uji)", () => {
     expect((await load(id))?.waNumber).toBe("08123456789")
   })
 
+  it("createRequest: satu SDM boleh lebih dari satu jenis tugas", async () => {
+    const { id } = await mut.createRequest(
+      pengaju,
+      request({ needs: [{ taskTypeIds: [edit, dok] }, { taskTypeIds: [dok] }] })
+    )
+    const needs = await dbm.db
+      .select()
+      .from(tables.serviceRequestStaff)
+      .where(orm.eq(tables.serviceRequestStaff.requestId, id))
+      .orderBy(tables.serviceRequestStaff.position)
+    expect(needs.map((n) => [n.slot, n.taskTypeId])).toEqual([
+      [0, edit],
+      [0, dok],
+      [1, dok],
+    ])
+    const view = await qry.getRequestFor(
+      { id: boss, permissions: perms.permissionsFor(["manajer"]) },
+      id
+    )
+    expect(view?.staff.map((s) => s.label)).toEqual(["Editing, Dokumentasi", "Dokumentasi"])
+    expect(await qry.needTypeIds(id)).toEqual([edit, dok, dok])
+  })
+
   it("createRequest menolak unit atau jenis nonaktif dan rundown", async () => {
     await dbm.db.update(tables.unit).set({ active: false })
     await expect(mut.createRequest(pengaju, request())).rejects.toBeInstanceOf(
@@ -154,7 +177,7 @@ describe.skipIf(!TEST_DB)("pengajuan SDM (database uji)", () => {
     await expect(
       mut.createRequest(
         pengaju,
-        request({ needs: [{ taskTypeId: edit }], rundownKey: "requests/x.pdf" })
+        request({ needs: [{ taskTypeIds: [edit] }], rundownKey: "requests/x.pdf" })
       )
     ).rejects.toBeInstanceOf(UserError)
   })

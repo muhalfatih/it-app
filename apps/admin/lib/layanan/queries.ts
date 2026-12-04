@@ -91,12 +91,20 @@ export async function staffFor(
       .orderBy(asc(managerTask.id), asc(user.name))
   }
   const needs = await q
-    .select({ label: taskType.name })
+    .select({ slot: serviceRequestStaff.slot, label: taskType.name })
     .from(serviceRequestStaff)
     .innerJoin(taskType, eq(taskType.id, serviceRequestStaff.taskTypeId))
     .where(eq(serviceRequestStaff.requestId, r.id))
     .orderBy(asc(serviceRequestStaff.position))
-  return needs.map((n) => ({ name: null, label: n.label, start: r.startDate, end: r.endDate }))
+  // Satu baris per SDM; jenis tugasnya digabung.
+  const bySlot = new Map<number, string[]>()
+  for (const n of needs) bySlot.set(n.slot, [...(bySlot.get(n.slot) ?? []), n.label])
+  return [...bySlot.values()].map((labels) => ({
+    name: null,
+    label: labels.join(", "),
+    start: r.startDate,
+    end: r.endDate,
+  }))
 }
 
 export async function getRequestFor(

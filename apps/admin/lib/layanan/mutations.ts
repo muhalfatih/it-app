@@ -76,7 +76,7 @@ export async function createRequest(userId: string, raw: unknown): Promise<{ id:
     .from(unit)
     .where(eq(unit.id, input.unitId))
   if (!u?.active) throw new UserError("Unit tidak valid atau sudah dinonaktifkan")
-  await activeTaskTypes(input.needs.map((n) => n.taskTypeId))
+  await activeTaskTypes(input.needs.flatMap((n) => n.taskTypeIds))
   const created = await db.transaction(async (tx) => {
     if (input.rundownKey) {
       const [used] = await tx
@@ -104,11 +104,9 @@ export async function createRequest(userId: string, raw: unknown): Promise<{ id:
       })
       .returning({ id: serviceRequest.id })
     await tx.insert(serviceRequestStaff).values(
-      input.needs.map((n, position) => ({
-        requestId: r!.id,
-        position,
-        taskTypeId: n.taskTypeId,
-      }))
+      input.needs
+        .flatMap((n, slot) => n.taskTypeIds.map((taskTypeId) => ({ slot, taskTypeId })))
+        .map((n, position) => ({ requestId: r!.id, position, ...n }))
     )
     return { id: r!.id }
   })
