@@ -6,7 +6,7 @@ import type { Role } from "@workspace/db/schema/roles"
 const SYNTHETIC_DOMAIN = "@akun.lokal"
 
 /**
- * Username lokal (3–30 karakter, huruf/angka/titik/garis bawah) atau email, karena sebagian
+ * Username lokal (3–30 karakter, huruf/angka/titik/garis bawah/tanda hubung) atau email, karena sebagian
  * username Simtama ID berupa email. Email ber-domain sintetis ditolak agar tidak menyamar
  * sebagai akun lokal lain (`budi@akun.lokal` = email sintetis milik `budi`).
  */
@@ -16,13 +16,13 @@ export const usernameSchema = z
   .toLowerCase()
   .refine(
     (v) =>
-      /^[a-z0-9._]{3,30}$/.test(v) ||
+      /^[a-z0-9._-]{3,30}$/.test(v) ||
       (v.length <= 254 &&
         z.email().safeParse(v).success &&
         !v.endsWith(SYNTHETIC_DOMAIN)),
     {
       message:
-        "Username 3–30 karakter (huruf, angka, titik, atau garis bawah) atau alamat email",
+        "Username 3–30 karakter (huruf, angka, titik, garis bawah, atau tanda hubung) atau alamat email",
     }
   )
 

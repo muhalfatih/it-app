@@ -458,7 +458,7 @@ function AccountDialog({
                   <FieldDescription>
                     {editing
                       ? "Username tidak bisa diubah."
-                      : "3–30 karakter: huruf, angka, titik, atau garis bawah."}
+                      : "3–30 karakter: huruf, angka, titik, garis bawah, atau tanda hubung; atau alamat email."}
                   </FieldDescription>
                 </Field>
                 <Field>

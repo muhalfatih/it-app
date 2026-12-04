@@ -12,6 +12,7 @@ describe("usernameSchema", () => {
   it("menormalkan spasi dan huruf besar", () => {
     expect(usernameSchema.parse("  Budi ")).toBe("budi")
     expect(usernameSchema.parse("Siti.R_2")).toBe("siti.r_2")
+    expect(usernameSchema.parse("Teguhao-DSGMM")).toBe("teguhao-dsgmm")
   })
   it("menerima username berupa email", () => {
     expect(usernameSchema.parse(" Budi.S@Sma-X.sch.id ")).toBe(
@@ -22,7 +23,6 @@ describe("usernameSchema", () => {
     "a",
     "ab",
     "budi santoso",
-    "budi-s",
     "x".repeat(31),
     "bu@di",
     "budi@akun.lokal",
@@ -99,7 +99,7 @@ describe("simtamaUserInfo", () => {
     { sub: "1" },
     { username: "budi" },
     { sub: "", username: "budi" },
-    { sub: "1", username: "budi-s" },
+    { sub: "1", username: "budi s" },
   ])("menolak profil %j", (account) => {
     expect(simtamaUserInfo(account)).toBeNull()
   })
