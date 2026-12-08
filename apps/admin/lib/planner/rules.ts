@@ -47,8 +47,15 @@ export function parsePlannerParams(
   now: Date = new Date()
 ): PlannerParams {
   const tampilan = VIEWS.find((v) => v === sp.tampilan) ?? "daftar"
+  // Partisi selalu sepekan; Kalender bawaan sebulan, Daftar bawaan sepekan.
   const rentang =
-    tampilan === "daftar" && sp.rentang === "bulan" ? "bulan" : "pekan"
+    tampilan === "partisi"
+      ? "pekan"
+      : sp.rentang === "pekan" || sp.rentang === "bulan"
+        ? sp.rentang
+        : tampilan === "kalender"
+          ? "bulan"
+          : "pekan"
   const saya =
     sp.saya === "1" ? true : sp.saya === "0" ? false : defaultMyWorkOnly(roles)
   return {
@@ -188,14 +195,14 @@ export function canDeleteEntry(
   )
 }
 
-/** URL /planner dari parameter + perubahan; saya selalu eksplisit, rentang hanya untuk Daftar. */
+/** URL /planner dari parameter + perubahan; saya selalu eksplisit, rentang tidak untuk Partisi. */
 export function buildPlannerHref(
   params: PlannerParams,
   patch: Partial<PlannerParams>
 ): string {
   const p = { ...params, ...patch }
   const q = new URLSearchParams({ tampilan: p.tampilan, tanggal: p.tanggal })
-  if (p.tampilan === "daftar") q.set("rentang", p.rentang)
+  if (p.tampilan !== "partisi") q.set("rentang", p.rentang)
   q.set("saya", p.saya ? "1" : "0")
   if (p.jenis !== null) q.set("jenis", String(p.jenis))
   return `/planner?${q}`

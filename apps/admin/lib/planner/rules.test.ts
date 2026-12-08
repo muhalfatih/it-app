@@ -65,13 +65,13 @@ describe("aturan Planner", () => {
     expect(
       parsePlannerParams({ tampilan: "x" }, ["manajer"], now).tampilan
     ).toBe("daftar")
-    expect(
-      parsePlannerParams(
-        { tampilan: "kalender", rentang: "bulan" },
-        ["manajer"],
-        now
-      ).rentang
-    ).toBe("pekan")
+    const rentang = (sp: Record<string, string>) =>
+      parsePlannerParams(sp, ["manajer"], now).rentang
+    expect(rentang({ tampilan: "kalender" })).toBe("bulan")
+    expect(rentang({ tampilan: "kalender", rentang: "pekan" })).toBe("pekan")
+    expect(rentang({ tampilan: "daftar" })).toBe("pekan")
+    expect(rentang({ tampilan: "daftar", rentang: "x" })).toBe("pekan")
+    expect(rentang({ tampilan: "partisi", rentang: "bulan" })).toBe("pekan")
   })
 
   it("parsePlannerParams: default saya per peran, saya=0 mematikan", () => {
@@ -195,7 +195,7 @@ describe("aturan Planner", () => {
     expect(needsNameConfirm("disetujui")).toBe(true)
   })
 
-  it("buildPlannerHref menulis saya eksplisit dan rentang hanya untuk daftar", () => {
+  it("buildPlannerHref menulis saya eksplisit dan rentang kecuali untuk partisi", () => {
     const p = {
       tampilan: "kalender",
       tanggal: "2026-11-16",
@@ -204,7 +204,10 @@ describe("aturan Planner", () => {
       jenis: null,
     } as const
     expect(buildPlannerHref(p, {})).toBe(
-      "/planner?tampilan=kalender&tanggal=2026-11-16&saya=0"
+      "/planner?tampilan=kalender&tanggal=2026-11-16&rentang=pekan&saya=0"
+    )
+    expect(buildPlannerHref(p, { tampilan: "partisi" })).toBe(
+      "/planner?tampilan=partisi&tanggal=2026-11-16&saya=0"
     )
     expect(buildPlannerHref(p, { tampilan: "daftar", rentang: "bulan" })).toBe(
       "/planner?tampilan=daftar&tanggal=2026-11-16&rentang=bulan&saya=0"

@@ -78,7 +78,8 @@ export default async function PlannerPage({
   const tabs = (["daftar", "kalender", "partisi"] as const).map((value) => ({
     value,
     label: { daftar: "Daftar", kalender: "Kalender", partisi: "Partisi" }[value],
-    href: href({ tampilan: value }),
+    // Pindah tab kembali ke rentang bawaan tampilan itu (Kalender sebulan, lainnya sepekan).
+    href: href({ tampilan: value, rentang: value === "kalender" ? "bulan" : "pekan" }),
   }))
 
   let body: React.ReactNode
@@ -121,7 +122,7 @@ export default async function PlannerPage({
     body = (
       <CalendarView
         events={toCalendarEvents(entries, { myWorkUserId })}
-        start={period.start}
+        period={period}
       />
     )
   } else {
@@ -139,7 +140,7 @@ export default async function PlannerPage({
         nextHref={href({ tanggal: shiftPeriod(period, 1) })}
         todayHref={href({ tanggal: todayWib() })}
         rentang={
-          params.tampilan === "daftar"
+          params.tampilan !== "partisi"
             ? {
                 active: params.rentang,
                 pekanHref: href({ rentang: "pekan" }),

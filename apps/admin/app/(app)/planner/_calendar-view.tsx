@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { differenceInCalendarDays, parseISO } from "date-fns"
 import { id as localeId } from "date-fns/locale"
 
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile"
@@ -11,19 +12,22 @@ import type { CalendarEvent } from "@workspace/ui/components/reui/event-calendar
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { EVENT_CALENDAR_I18N_ID } from "@workspace/ui/lib/i18n-id"
 
+import type { Period } from "@/lib/planner/types"
 import type { PlannerEventData } from "@/lib/planner/views"
 
 const noop = () => () => {}
 
 type CalendarViewProps = {
   events: CalendarEvent<PlannerEventData>[]
-  /** Senin awal pekan, yyyy-MM-dd. Navigasi periode lewat toolbar halaman. */
-  start: string
+  /** Pekan (mulai Senin) atau bulan. Navigasi periode lewat toolbar halaman. */
+  period: Period
 }
 
-export function CalendarView({ events, start }: CalendarViewProps) {
+export function CalendarView({ events, period }: CalendarViewProps) {
+  const { start } = period
   const router = useRouter()
   const mobile = useIsMobile()
+  const view = mobile ? "agenda" : period.kind === "bulan" ? "month" : "days"
   // Garis "sekarang" bergantung jam klien (hydration mismatch); render setelah mount saja.
   const mounted = React.useSyncExternalStore(
     noop,
@@ -35,12 +39,12 @@ export function CalendarView({ events, start }: CalendarViewProps) {
   return (
     <EventCalendar<PlannerEventData>
       events={events}
-      defaultView={mobile ? "agenda" : "days"}
-      view={mobile ? "agenda" : "days"}
-      views={mobile ? ["agenda"] : ["days"]}
+      defaultView={view}
+      view={view}
+      views={[view]}
       dayCount={7}
-      agendaDayCount={7}
-      // Tengah malam WIB, sama dengan batas event; parseISO(start) memakai zona browser dan menggeser pekan di WITA/WIT.
+      agendaDayCount={differenceInCalendarDays(parseISO(period.end), parseISO(start)) + 1}
+      // Tengah malam WIB, sama dengan batas event; parseISO(start) memakai zona browser dan menggeser periode di WITA/WIT.
       date={new Date(`${start}T00:00:00+07:00`)}
       weekStartsOn={1}
       // Event allDay dikirim sebagai tengah malam WIB; zona tetap supaya hari tidak bergeser di zona browser lain.
