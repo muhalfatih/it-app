@@ -7,7 +7,7 @@ import { MAX_MEDIA_SIZE } from "@workspace/ui/lib/media-format"
 import { UserError } from "@/lib/setting-crud"
 import { presignUpload, readRange, removeObjects, statObject } from "@/lib/storage"
 
-import { lockCard, type Actor, type Tx } from "./mutations"
+import { assertEditable, FORBIDDEN, lockCard, type Actor, type Tx } from "./mutations"
 import { canBeThumbnail, parseEmbed, toCardMedia } from "./media"
 import {
   isSameIdSet,
@@ -16,20 +16,18 @@ import {
   parseObjectKey,
   validateUploadFile,
 } from "./media-rules"
-import { canEditContent } from "./rules"
 import { codecError, videoCodecOf } from "./video-codec"
 
 export { MAX_MEDIA_ITEMS }
 
-const LOCKED = "Isi kartu terkunci sejak tahap Review"
 const FULL = `Maksimal ${MAX_MEDIA_ITEMS} item media per kartu`
 const LOCKED_AFTER_UPLOAD = "Kartu sudah masuk Review; file tidak disimpan."
 const NOT_UPLOADED = "Unggahan tidak ditemukan, coba lagi."
 
 /** Kunci kartu, pastikan tahap DB masih bisa diubah. */
-async function lockEditable(tx: Tx, cardId: number, actor: Actor, lockedMsg = LOCKED) {
+async function lockEditable(tx: Tx, cardId: number, actor: Actor, lockedMsg?: string) {
   const card = await lockCard(tx, cardId)
-  if (!canEditContent(actor.permissions, card.stage)) throw new UserError(lockedMsg)
+  assertEditable(actor, card.stage, lockedMsg)
   return card
 }
 
@@ -75,7 +73,7 @@ export async function finishUpload(
   const parsed = parseObjectKey(cardId, key)
   if (!parsed) throw new UserError(NOT_UPLOADED)
   // Izin dulu (sebelum storage dibaca), lalu finish ulang untuk key yang sudah tersimpan = sukses.
-  if (!actor.permissions.has("kanban.isi")) throw new UserError(LOCKED)
+  if (!actor.permissions.has("kanban.isi")) throw new UserError(FORBIDDEN)
   if (await keyOwned(db, cardId, key)) return
   const stat = await statObject(key)
   if (!stat) throw new UserError(NOT_UPLOADED)

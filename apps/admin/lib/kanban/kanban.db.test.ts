@@ -11,7 +11,13 @@ import { notify } from "@/lib/push/send"
 vi.mock("@/lib/push/send", () => ({ notify: vi.fn(async () => {}) }))
 const pushed = () => vi.mocked(notify).mock.calls.map(([to, m]) => ({ ...to, title: m.title }))
 
-const TEST_DB = /\/[^/?]+_test(\?|$)/.test(process.env.DATABASE_URL ?? "")
+/** Komentar Tiptap satu paragraf. */
+const doc = (text: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+})
+
+const TEST_DB =/\/[^/?]+_test(\?|$)/.test(process.env.DATABASE_URL ?? "")
 
 describe.skipIf(!TEST_DB)("kanban (database uji)", () => {
   let dbm: typeof import("@workspace/db/client")
@@ -209,11 +215,33 @@ describe.skipIf(!TEST_DB)("kanban (database uji)", () => {
 
   it("caption terkunci sejak review", async () => {
     const { cardId } = await card("review")
-    await expect(mut.saveCaption(cardId, "Teks", K)).rejects.toThrow()
+    await expect(mut.saveCaption(cardId, "Teks", K)).rejects.toThrow("terkunci")
     const { cardId: draft } = await card("draft")
+    await expect(mut.saveCaption(draft, "Teks", D)).rejects.toThrow("tidak berwenang")
     await mut.saveCaption(draft, "  Teks caption ", K)
     const [row] = await dbm.db.select().from(t.contentCard).where(orm.eq(t.contentCard.id, draft))
     expect(row!.caption).toBe("Teks caption")
+  })
+
+  it("naskah: tersimpan di draft, terkunci sejak review, butuh kanban.isi", async () => {
+    const note = {
+      title: "Script footage",
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Adegan 1" }] }],
+      },
+    }
+    const { cardId: review } = await card("review")
+    await expect(mut.saveScript(review, note, K)).rejects.toThrow("terkunci")
+    const { cardId: draft } = await card("draft")
+    await expect(mut.saveScript(draft, note, D)).rejects.toThrow("tidak berwenang")
+    await mut.saveScript(draft, note, K)
+    const script = async () =>
+      (await dbm.db.select().from(t.contentCard).where(orm.eq(t.contentCard.id, draft)))[0]!
+        .script
+    expect(await script()).toEqual(note)
+    await mut.saveScript(draft, { title: "", content: { type: "doc" } }, K)
+    expect(await script()).toBeNull()
   })
 
   it("centang: wajib link ditolak tanpa URL; semua tercentang → tayang otomatis", async () => {
@@ -271,11 +299,61 @@ describe.skipIf(!TEST_DB)("kanban (database uji)", () => {
 
   it("komentar oleh direktur tersimpan; kosong ditolak", async () => {
     const { cardId } = await card("review")
-    await mut.addComment(cardId, "  Bagus  ", D)
-    await expect(mut.addComment(cardId, " ", D)).rejects.toThrow("Komentar wajib diisi")
+    const id = await mut.addComment(cardId, doc("  Bagus  "), D)
+    await expect(mut.addComment(cardId, doc(" "), D)).rejects.toThrow("Komentar wajib diisi")
     const rows = await dbm.db.select().from(t.contentCardComment)
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ body: "Bagus", authorId: D.id })
+    expect(rows[0]).toMatchObject({ id, body: "Bagus", authorId: D.id, parentId: null, content: doc("  Bagus  ") })
+  })
+
+  it("balasan hanya ke komentar teratas di kartu yang sama", async () => {
+    const { cardId } = await card("review")
+    const { cardId: other } = await card("review")
+    const top = await mut.addComment(cardId, doc("Induk"), D)
+    const reply = await mut.addComment(cardId, doc("Balasan"), K, top)
+    const elsewhere = await mut.addComment(other, doc("Lain"), K)
+    await expect(mut.addComment(cardId, doc("x"), K, reply)).rejects.toThrow("Komentar yang dibalas tidak ditemukan")
+    await expect(mut.addComment(cardId, doc("x"), K, elsewhere)).rejects.toThrow("Komentar yang dibalas tidak ditemukan")
+    const [row] = await dbm.db.select().from(t.contentCardComment).where(orm.eq(t.contentCardComment.id, reply))
+    expect(row!.parentId).toBe(top)
+  })
+
+  it("mention: push ke yang disebut dan berizin, bukan penulis; daftar tanpa akun nonaktif", async () => {
+    const qry = await import("./queries")
+    const staf = await mk("uji.staf", [])
+    const { cardId } = await card("review")
+    const m = (u: { id: string }) => ({ type: "mention", attrs: { id: u.id, label: "x" } })
+    vi.mocked(notify).mockClear()
+    await mut.addComment(
+      cardId,
+      { type: "doc", content: [{ type: "paragraph", content: [m(K), m(K), m(D), m(staf), { type: "text", text: " cek" }] }] },
+      D
+    )
+    expect(pushed()).toEqual([{ userIds: [K.id], title: "uji.direktur menyebut Anda" }])
+    expect(vi.mocked(notify).mock.calls[0]![1]).toMatchObject({ body: "Video Profil", url: `/konten/${cardId}` })
+    vi.mocked(notify).mockClear()
+    await mut.addComment(cardId, doc("tanpa mention"), D)
+    expect(pushed()).toEqual([])
+
+    await accounts.setDisabled(S.id, true)
+    const list = await qry.listMentionable()
+    expect(list.find((u) => u.id === K.id)).toEqual({ id: K.id, name: "uji.khusus", description: "@uji.khusus" })
+    const ids = list.map((u) => u.id)
+    expect(ids).toEqual(expect.arrayContaining([M.id, D.id, K.id]))
+    expect(ids).not.toContain(S.id)
+    expect(ids).not.toContain(staf.id)
+  })
+
+  it("hapus komentar: hanya penulis; yang sudah dibalas tidak bisa dihapus", async () => {
+    const { cardId } = await card("tayang")
+    const top = await mut.addComment(cardId, doc("Induk"), D)
+    const reply = await mut.addComment(cardId, doc("Balasan"), K, top)
+    await expect(mut.deleteComment(cardId, reply, D)).rejects.toThrow("Hanya penulis")
+    await expect(mut.deleteComment(cardId, top, D)).rejects.toThrow("sudah dibalas")
+    await mut.deleteComment(cardId, reply, K)
+    await mut.deleteComment(cardId, top, D)
+    expect(await dbm.db.select().from(t.contentCardComment)).toHaveLength(0)
+    await expect(mut.deleteComment(cardId, top, D)).rejects.toThrow("Komentar tidak ditemukan")
   })
 
   describe("sinkron dari updateEntry Planner (§4.6)", () => {
@@ -465,8 +543,8 @@ describe.skipIf(!TEST_DB)("kanban (database uji)", () => {
       const qry = await import("./queries")
       const { cardId } = await card("disetujui")
       await mut.checkChannel(cardId, chLink, "https://youtu.be/x", K)
-      await mut.addComment(cardId, "Pertama", D)
-      await mut.addComment(cardId, "Kedua", K)
+      await mut.addComment(cardId, doc("Pertama"), D)
+      await mut.addComment(cardId, doc("Kedua"), K)
       const c = (await qry.getCard(cardId))!
       const yt = c.channels.find((x) => x.id === chLink)!
       expect(yt).toMatchObject({ requiresLink: true, publication: { url: "https://youtu.be/x", checkedByName: "uji.khusus" } })
@@ -480,7 +558,7 @@ describe.skipIf(!TEST_DB)("kanban (database uji)", () => {
   it("hapus entri ikut menghapus event, komentar, publikasi", async () => {
     const { cardId, entryId } = await card("disetujui")
     await mut.checkChannel(cardId, chPlain, null, K)
-    await mut.addComment(cardId, "Catatan", K)
+    await mut.addComment(cardId, doc("Catatan"), K)
     await planner.deleteEntry(entryId, M.permissions, "Video Profil")
     for (const table of [t.contentCardEvent, t.contentCardComment, t.contentCardPublication])
       expect(await dbm.db.select().from(table)).toHaveLength(0)

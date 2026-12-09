@@ -20,8 +20,10 @@ import {
 import {
   addComment,
   checkChannel,
+  deleteComment,
   moveCard,
   saveCaption,
+  saveScript,
   uncheckChannel,
 } from "@/lib/kanban/mutations"
 import { guarded, type CrudResult } from "@/lib/setting-crud"
@@ -52,6 +54,11 @@ export const saveCaptionAction = action((user, cardId, caption: string) =>
   saveCaption(cardId, caption, user)
 )
 
+/** script divalidasi di saveScript (scriptSchema); dari klien bentuknya belum tentu benar. */
+export const saveScriptAction = action((user, cardId, script: unknown) =>
+  saveScript(cardId, script, user)
+)
+
 export const checkChannelAction = action(
   (user, cardId, channelId: number, url: string | null) =>
     checkChannel(cardId, channelId, url, user)
@@ -62,8 +69,14 @@ export const uncheckChannelAction = action(
     uncheckChannel(cardId, channelId, reason, user)
 )
 
-export const addCommentAction = action((user, cardId, body: string) =>
-  addComment(cardId, body, user)
+/** content divalidasi di addComment (commentContentSchema). */
+export const addCommentAction = action(
+  (user, cardId, content: unknown, parentId: number | null) =>
+    addComment(cardId, content, user, parentId)
+)
+
+export const deleteCommentAction = action((user, cardId, commentId: number) =>
+  deleteComment(cardId, commentId, user)
 )
 
 export const startUploadAction = action(

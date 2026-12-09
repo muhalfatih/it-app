@@ -1,0 +1,3 @@
+ALTER TABLE "content_card_comment" ADD COLUMN "content" jsonb;--> statement-breakpoint
+ALTER TABLE "content_card_comment" ADD COLUMN "parent_id" integer;--> statement-breakpoint
+ALTER TABLE "content_card_comment" ADD CONSTRAINT "content_card_comment_parent_id_content_card_comment_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."content_card_comment"("id") ON DELETE cascade ON UPDATE no action;

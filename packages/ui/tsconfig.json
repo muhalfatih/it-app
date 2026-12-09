@@ -2,6 +2,9 @@
   "extends": "@workspace/typescript-config/react-library.json",
   "compilerOptions": {
     "noUncheckedIndexedAccess": false,
+    // editorcn memakai impor relatif tanpa ekstensi dan impor folder.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "paths": {
       "@workspace/ui/*": ["./src/*"]
     }

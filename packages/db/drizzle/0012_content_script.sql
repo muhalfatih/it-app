@@ -1,0 +1,1 @@
+ALTER TABLE "content_card" ADD COLUMN "script" jsonb;

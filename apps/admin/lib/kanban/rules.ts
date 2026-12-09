@@ -106,6 +106,93 @@ export const captionSchema = z
   .trim()
   .max(5000, { message: "Maksimal 5000 karakter" })
 
+type DocNode = {
+  type?: unknown
+  text?: unknown
+  attrs?: Record<string, unknown>
+  marks?: unknown
+  content?: unknown
+}
+
+/** Teks polos dokumen Tiptap: blok per baris, mention jadi @nama (untuk body komentar). */
+export function docText(node: unknown): string {
+  const n = node as DocNode
+  if (typeof n?.text === "string") return n.text
+  if (n?.type === "mention") return `@${String(n.attrs?.label ?? n.attrs?.id ?? "")}`
+  if (n?.type === "hardBreak") return "\n"
+  if (!Array.isArray(n?.content)) return ""
+  return n.content.map(docText).join(TEXTBLOCKS.has(n.type) ? "" : "\n")
+}
+
+/** Id unik pengguna yang di-mention, urut kemunculan. */
+export function mentionIds(node: unknown): string[] {
+  const found = new Set<string>()
+  const walk = (n: unknown) => {
+    const d = n as DocNode
+    if (d?.type === "mention" && typeof d.attrs?.id === "string") found.add(d.attrs.id)
+    if (Array.isArray(d?.content)) d.content.forEach(walk)
+  }
+  walk(node)
+  return [...found]
+}
+
+/** Blok berisi teks sebaris: anaknya digabung tanpa baris baru. */
+const TEXTBLOCKS = new Set<unknown>(["paragraph", "heading", "codeBlock"])
+
+/** Tautan hanya http(s)/mailto, supaya href buatan klien tidak bisa javascript:. */
+const safeLinks = (node: unknown): boolean => {
+  const n = node as DocNode
+  const marks = Array.isArray(n?.marks) ? (n.marks as DocNode[]) : []
+  return (
+    marks.every(
+      (m) => m?.type !== "link" || /^(https?:|mailto:)/i.test(String(m.attrs?.href ?? ""))
+    ) && (!Array.isArray(n?.content) || n.content.every(safeLinks))
+  )
+}
+
+const COMMENT_MAX_BYTES = 20 * 1024
+
+const byteSize = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
+
+/** Isi komentar (CommentBox); teksnya divalidasi terpisah lewat commentSchema(docText(...)). */
+export const commentContentSchema = z
+  .looseObject({
+    type: z.literal("doc", { message: "Format komentar tidak valid" }),
+    content: z.array(z.unknown()).optional(),
+  })
+  .refine((v) => byteSize(v) <= COMMENT_MAX_BYTES, {
+    message: "Komentar terlalu panjang",
+  })
+  .refine(safeLinks, { message: "Tautan harus diawali http:// atau https://" })
+
+const SCRIPT_MAX_BYTES = 200 * 1024
+
+const hasText = (node: unknown): boolean => {
+  const n = node as { text?: unknown; content?: unknown }
+  return (
+    (typeof n?.text === "string" && n.text.trim() !== "") ||
+    (Array.isArray(n?.content) && n.content.some(hasText))
+  )
+}
+
+/** Naskah & Brief; dokumen tanpa judul dan tanpa teks menjadi null. */
+export const scriptSchema = z
+  .object({
+    title: z.string().trim().max(200, { message: "Judul maksimal 200 karakter" }),
+    content: z.looseObject({
+      type: z.literal("doc", { message: "Format naskah tidak valid" }),
+      content: z.array(z.unknown()).optional(),
+    }),
+  })
+  .refine(
+    (v) => new TextEncoder().encode(JSON.stringify(v)).length <= SCRIPT_MAX_BYTES,
+    { message: "Naskah terlalu besar (maksimal 200 KB)" }
+  )
+  .refine((v) => safeLinks(v.content), {
+    message: "Tautan harus diawali http:// atau https://",
+  })
+  .transform((v) => (v.title || hasText(v.content) ? v : null))
+
 const WIB = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   day: "numeric",

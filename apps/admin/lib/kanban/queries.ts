@@ -11,7 +11,10 @@ import {
   plannerEntry,
   plannerEntryChannel,
   user,
+  userRole,
 } from "@workspace/db/schema"
+import { can } from "@workspace/auth/permissions"
+import { ROLES } from "@workspace/db/schema/roles"
 import type { ContentStage } from "@workspace/db/schema/stages"
 
 import { hydrate } from "@/lib/planner/queries"
@@ -93,8 +96,11 @@ export async function getCard(id: number): Promise<CardDetail | null> {
     db
       .select({
         id: contentCardComment.id,
+        parentId: contentCardComment.parentId,
+        authorId: contentCardComment.authorId,
         authorName: user.name,
         body: contentCardComment.body,
+        content: contentCardComment.content,
         createdAt: contentCardComment.createdAt,
       })
       .from(contentCardComment)
@@ -126,6 +132,7 @@ export async function getCard(id: number): Promise<CardDetail | null> {
     media,
     thumbnailMediaId: row.card.thumbnailMediaId,
     caption: row.card.caption,
+    script: row.card.script,
     activity: start && end ? { start, end } : null,
     assignments: entry!.assignments.map((a) => ({
       personName: a.userName,
@@ -149,6 +156,25 @@ export async function getCard(id: number): Promise<CardDetail | null> {
         ? lastMove.note
         : null,
   }
+}
+
+/** Peran yang bisa membuka Manajemen Konten (tanpa peran tidak punya kanban.lihat). */
+const KANBAN_ROLES = ROLES.filter((r) => can([r], "kanban.lihat"))
+
+/**
+ * Pengguna aktif yang bisa di-mention di komentar kartu (punya kanban.lihat), urut nama.
+ * `description` = "@username": tampil di daftar @ dan ikut dicari.
+ */
+export async function listMentionable(): Promise<
+  { id: string; name: string; description?: string }[]
+> {
+  const rows = await db
+    .selectDistinct({ id: user.id, name: user.name, username: user.username })
+    .from(user)
+    .innerJoin(userRole, eq(userRole.userId, user.id))
+    .where(and(inArray(userRole.role, KANBAN_ROLES), isNull(user.disabledAt)))
+    .orderBy(asc(user.name))
+  return rows.map(({ username, ...u }) => (username ? { ...u, description: `@${username}` } : u))
 }
 
 /** Kartu papan; Telah Tayang hanya 30 hari terakhir kecuali allPublished. Urut tanggal tayang, lalu nama. */

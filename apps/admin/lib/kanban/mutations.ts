@@ -13,6 +13,7 @@ import {
   plannerAssignment,
   plannerEntry,
   plannerEntryChannel,
+  user,
 } from "@workspace/db/schema"
 import {
   CONTENT_STAGES,
@@ -23,17 +24,22 @@ import {
 import { notify } from "@/lib/push/send"
 import { UserError } from "@/lib/setting-crud"
 
+import { listMentionable } from "./queries"
 import {
   allowedMoves,
   canCheck,
   canEditContent,
   canUncheck,
   captionSchema,
+  commentContentSchema,
   commentSchema,
+  docText,
   isFullyPublished,
+  mentionIds,
   noteSchema,
   reasonSchema,
   publishUrlError,
+  scriptSchema,
 } from "./rules"
 
 export type Actor = { id: string; permissions: ReadonlySet<Permission> }
@@ -41,7 +47,7 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 const NOT_FOUND = "Kartu tidak ditemukan"
 const FORBIDDEN_MOVE = "Anda tidak berwenang memindahkan kartu ini"
-const FORBIDDEN = "Anda tidak berwenang mengubah kartu ini"
+export const FORBIDDEN = "Anda tidak berwenang mengubah kartu ini"
 
 /** id dari klien: di luar rentang int4 sama saja dengan tidak ada. */
 export const validId = (id: number) =>
@@ -64,6 +70,14 @@ export async function lockCard(tx: Tx, cardId: number) {
     .for("update")
   if (!row) throw new UserError(NOT_FOUND)
   return { ...row, stage: row.stage as ContentStage }
+}
+
+export const CONTENT_LOCKED = "Isi kartu terkunci sejak tahap Review"
+
+/** Isi kartu (media, naskah, caption): tanpa izin → tidak berwenang; tahap terkunci → lockedMsg. */
+export function assertEditable(actor: Actor, stage: ContentStage, lockedMsg = CONTENT_LOCKED) {
+  if (!actor.permissions.has("kanban.isi")) throw new UserError(FORBIDDEN)
+  if (!canEditContent(actor.permissions, stage)) throw new UserError(lockedMsg)
 }
 
 type EventValues = {
@@ -166,13 +180,25 @@ export async function saveCaption(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const card = await lockCard(tx, cardId)
-    if (!canEditContent(actor.permissions, card.stage))
-      throw new UserError("Isi kartu terkunci sejak tahap Review")
+    assertEditable(actor, card.stage)
     const text = parse(captionSchema, caption)
     await tx
       .update(contentCard)
       .set({ caption: text || null })
       .where(eq(contentCard.id, cardId))
+  })
+}
+
+export async function saveScript(
+  cardId: number,
+  script: unknown,
+  actor: Actor
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const card = await lockCard(tx, cardId)
+    assertEditable(actor, card.stage)
+    const value = parse(scriptSchema, script)
+    await tx.update(contentCard).set({ script: value }).where(eq(contentCard.id, cardId))
   })
 }
 
@@ -326,17 +352,93 @@ export async function reconcileCardAfterEntryUpdate(
     })
 }
 
+const PARENT_NOT_FOUND = "Komentar yang dibalas tidak ditemukan"
+const COMMENT_NOT_FOUND = "Komentar tidak ditemukan"
+
+/** content = dokumen Tiptap; parentId = komentar teratas yang dibalas. Mengembalikan id baru. */
 export async function addComment(
   cardId: number,
-  body: string,
+  content: unknown,
+  actor: Actor,
+  parentId: number | null = null
+): Promise<number> {
+  if (!actor.permissions.has("kanban.lihat")) throw new UserError(FORBIDDEN)
+  const doc = parse(commentContentSchema, content)
+  const body = parse(commentSchema, docText(doc))
+  if (parentId !== null && !validId(parentId)) throw new UserError(PARENT_NOT_FOUND)
+  const id = await db.transaction(async (tx) => {
+    await lockCard(tx, cardId)
+    if (parentId !== null) {
+      const [parent] = await tx
+        .select({ parentId: contentCardComment.parentId })
+        .from(contentCardComment)
+        .where(and(eq(contentCardComment.id, parentId), eq(contentCardComment.cardId, cardId)))
+      if (!parent || parent.parentId !== null) throw new UserError(PARENT_NOT_FOUND)
+    }
+    const [row] = await tx
+      .insert(contentCardComment)
+      .values({ cardId, authorId: actor.id, body, content: doc, parentId })
+      .returning({ id: contentCardComment.id })
+    return row!.id
+  })
+  await notifyMentions(cardId, mentionIds(doc), actor.id)
+  return id
+}
+
+/** Push ke yang di-mention: hanya pemegang kanban.lihat (id dari klien), bukan penulis. */
+async function notifyMentions(cardId: number, ids: string[], actorId: string) {
+  const wanted = ids.filter((id) => id !== actorId)
+  if (!wanted.length) return
+  try {
+    const allowed = new Set((await listMentionable()).map((u) => u.id))
+    const userIds = wanted.filter((id) => allowed.has(id))
+    if (!userIds.length) return
+    const [[card], [author]] = await Promise.all([
+      db
+        .select({ name: plannerEntry.name })
+        .from(contentCard)
+        .innerJoin(plannerEntry, eq(plannerEntry.id, contentCard.entryId))
+        .where(eq(contentCard.id, cardId)),
+      db.select({ name: user.name }).from(user).where(eq(user.id, actorId)),
+    ])
+    await notify(
+      { userIds },
+      {
+        title: `${author?.name ?? "Seseorang"} menyebut Anda`,
+        body: card?.name ?? "Kartu konten",
+        url: `/konten/${cardId}`,
+      }
+    )
+  } catch (e) {
+    // Komentar sudah tersimpan; gagal kirim notifikasi tidak boleh menggagalkan aksi.
+    console.error("notifyMentions gagal", e)
+  }
+}
+
+/** Hanya penulis, dan hanya selama belum dibalas. */
+export async function deleteComment(
+  cardId: number,
+  commentId: number,
   actor: Actor
 ): Promise<void> {
   if (!actor.permissions.has("kanban.lihat")) throw new UserError(FORBIDDEN)
-  const text = parse(commentSchema, body)
+  if (!validId(commentId)) throw new UserError(COMMENT_NOT_FOUND)
   await db.transaction(async (tx) => {
     await lockCard(tx, cardId)
-    await tx
-      .insert(contentCardComment)
-      .values({ cardId, authorId: actor.id, body: text })
+    const [row] = await tx
+      .select({ authorId: contentCardComment.authorId })
+      .from(contentCardComment)
+      .where(and(eq(contentCardComment.id, commentId), eq(contentCardComment.cardId, cardId)))
+    if (!row) throw new UserError(COMMENT_NOT_FOUND)
+    if (row.authorId !== actor.id)
+      throw new UserError("Hanya penulis yang bisa menghapus komentar")
+    // Balasan milik orang lain tidak ikut hilang.
+    const [reply] = await tx
+      .select({ id: contentCardComment.id })
+      .from(contentCardComment)
+      .where(eq(contentCardComment.parentId, commentId))
+      .limit(1)
+    if (reply) throw new UserError("Komentar yang sudah dibalas tidak bisa dihapus")
+    await tx.delete(contentCardComment).where(eq(contentCardComment.id, commentId))
   })
 }

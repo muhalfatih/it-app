@@ -73,6 +73,8 @@ import { NeedsDemo, PlannerDemo } from "./_demo-planner"
 import { ReuiDemo } from "./_demo-reui"
 import { RecapGrid } from "./_demo-tables"
 import { DateDemo } from "./_demo-date"
+import { CommentsDemo } from "./_demo-comments"
+import { EditorDemo } from "./_demo-editor"
 import { DAYS, PARTITION_ROWS } from "./_data"
 
 export const metadata: Metadata = { title: "Galeri Komponen · Unit IT & Media" }
@@ -247,6 +249,14 @@ export default async function GaleriPage() {
 
       <Section title="Kanban konten">
         <KanbanDemo />
+      </Section>
+
+      <Section title="Editor naskah & brief (note-page)">
+        <EditorDemo />
+      </Section>
+
+      <Section title="Komentar (comment-box)">
+        <CommentsDemo />
       </Section>
 
       <Section title="Media konten">

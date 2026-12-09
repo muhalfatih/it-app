@@ -33,7 +33,7 @@ import {
 } from "@workspace/ui/components/reui/timeline"
 
 import { MAX_MEDIA_ITEMS } from "@/lib/kanban/media-rules"
-import { getCard } from "@/lib/kanban/queries"
+import { getCard, listMentionable } from "@/lib/kanban/queries"
 import {
   allowedMoves,
   canCheck,
@@ -44,9 +44,10 @@ import {
 import type { CardEvent } from "@/lib/kanban/types"
 
 import { CaptionForm } from "./_caption"
-import { CommentForm } from "./_comments"
+import { CommentSection } from "./_comments"
 import { CardMediaSection } from "./_media"
 import { PublishList } from "./_publish-list"
+import { ScriptSection } from "./_script"
 import { StageActions } from "./_stage-actions"
 
 type Props = { params: Promise<{ id: string }> }
@@ -89,7 +90,10 @@ function eventTitle(e: CardEvent): string {
 
 export default async function KartuPage({ params }: Props) {
   const user = await requirePermission("kanban.lihat")
-  const card = await loadCard((await params).id)
+  const [card, mentionable] = await Promise.all([
+    loadCard((await params).id),
+    listMentionable(),
+  ])
   if (!card) notFound()
 
   const perms = user.permissions
@@ -182,6 +186,24 @@ export default async function KartuPage({ params }: Props) {
                   </ul>
                 </dd>
               </dl>
+            </FramePanel>
+          </Frame>
+
+          <Frame spacing="sm">
+            <FrameHeader className="flex flex-row items-center gap-2">
+              <FrameTitle>Naskah &amp; Brief</FrameTitle>
+              {locked && (
+                <span className="ml-auto text-xs text-muted-foreground">
+                  Terkunci sejak Review
+                </span>
+              )}
+            </FrameHeader>
+            <FramePanel>
+              {!editable && !card.script ? (
+                <p className="text-sm text-muted-foreground">Belum ada naskah atau brief.</p>
+              ) : (
+                <ScriptSection cardId={card.id} script={card.script} editable={editable} />
+              )}
             </FramePanel>
           </Frame>
 
@@ -289,31 +311,13 @@ export default async function KartuPage({ params }: Props) {
             </FramePanel>
           </Frame>
 
-          <Frame spacing="sm">
-            <FrameHeader>
-              <FrameTitle>Komentar</FrameTitle>
-            </FrameHeader>
-            <FramePanel className="flex flex-col gap-4">
-              {card.comments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Belum ada komentar. Masukan ringan bisa ditulis di sini tanpa memindahkan kartu.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-3">
-                  {card.comments.map((c) => (
-                    <li key={c.id} className="flex flex-col gap-0.5">
-                      <span className="text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{c.authorName}</span>,{" "}
-                        <span className="tabular-nums">{formatWib(c.createdAt)}</span>
-                      </span>
-                      <p className="text-sm break-words whitespace-pre-line">{c.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <CommentForm cardId={card.id} />
-            </FramePanel>
-          </Frame>
+          {/* CommentBox membawa bingkai dan judul sendiri. */}
+          <CommentSection
+            cardId={card.id}
+            comments={card.comments}
+            currentUser={{ id: user.id, name: user.name }}
+            users={mentionable}
+          />
         </div>
       </div>
     </div>

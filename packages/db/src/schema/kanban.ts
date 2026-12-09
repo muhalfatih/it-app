@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm"
 import {
+  type AnyPgColumn,
   bigint,
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   serial,
@@ -74,7 +76,15 @@ export const contentCardComment = pgTable(
     authorId: text("author_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
+    /** Teks polos (dari content bila ada); dipakai notifikasi dan komentar lama. */
     body: text("body").notNull(),
+    /** Dokumen Tiptap dari CommentBox; null = komentar lama (teks polos). */
+    content: jsonb("content").$type<Record<string, unknown>>(),
+    /** Balasan satu tingkat; hapus induk ikut menghapus balasannya. */
+    parentId: integer("parent_id").references(
+      (): AnyPgColumn => contentCardComment.id,
+      { onDelete: "cascade" }
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

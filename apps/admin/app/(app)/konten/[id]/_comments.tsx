@@ -1,55 +1,94 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
+import { toast } from "sonner"
 
-import { Button } from "@workspace/ui/components/button"
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
-import { Textarea } from "@workspace/ui/components/textarea"
+import { Skeleton } from "@workspace/ui/components/skeleton"
+import type {
+  CommentAuthor,
+  CommentItem,
+  CommentReply,
+} from "@workspace/ui/components/templates/comment-box"
 
-import { addCommentAction } from "../actions"
+import type { CardComment } from "@/lib/kanban/types"
 
-export function CommentForm({ cardId }: { cardId: number }) {
-  const id = React.useId()
-  const [body, setBody] = React.useState("")
-  const [error, setError] = React.useState<string | null>(null)
-  const [pending, startTransition] = React.useTransition()
+import { addCommentAction, deleteCommentAction } from "../actions"
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    startTransition(async () => {
-      const result = await addCommentAction(cardId, body)
-      if ("error" in result) setError(result.error)
-      else setBody("")
-    })
-  }
+// Tiptap hanya dimuat di klien dan dalam chunk sendiri.
+const CommentBox = dynamic(
+  () => import("@workspace/ui/components/templates/comment-box").then((m) => m.CommentBox),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-2xl" /> }
+)
+
+/** Komentar lama hanya punya teks polos: satu paragraf per baris. */
+const plainDoc = (body: string) => ({
+  type: "doc",
+  content: body.split("\n").map((line) => ({
+    type: "paragraph",
+    ...(line && { content: [{ type: "text", text: line }] }),
+  })),
+})
+
+const toReply = (c: CardComment): CommentReply => ({
+  id: String(c.id),
+  author: { id: c.authorId, name: c.authorName },
+  createdAt: c.createdAt.toISOString(),
+  content: c.content ?? plainDoc(c.body),
+})
+
+export function CommentSection({
+  cardId,
+  comments,
+  currentUser,
+  users,
+}: {
+  cardId: number
+  comments: CardComment[]
+  currentUser: CommentAuthor
+  users: CommentAuthor[]
+}) {
+  // Naik saat hapus gagal: CommentBox dipasang ulang dari daftar server.
+  const [version, setVersion] = React.useState(0)
+  const initial: CommentItem[] = comments
+    .filter((c) => c.parentId === null)
+    .map((c) => ({
+      ...toReply(c),
+      replies: comments.filter((r) => r.parentId === c.id).map(toReply),
+    }))
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <Field data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor={id} className="sr-only">
-          Komentar
-        </FieldLabel>
-        <Textarea
-          id={id}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          maxLength={2000}
-          rows={3}
-          placeholder="Tulis masukan untuk kartu ini…"
-          autoComplete="off"
-          aria-invalid={error ? true : undefined}
-        />
-        {error && <FieldError>{error}</FieldError>}
-      </Field>
-      <Button
-        type="submit"
-        variant="outline"
-        className="self-end"
-        disabled={pending || !body.trim()}
-      >
-        Kirim komentar
-      </Button>
-    </form>
+    <CommentBox
+      key={version}
+      title="Komentar"
+      placeholder="Tulis masukan untuk kartu ini… (@ untuk menyebut orang)"
+      currentUser={currentUser}
+      users={users}
+      initialComments={initial}
+      onPost={async (content, parentId) => {
+        // Tiptap membuat attrs tanpa prototype; server action hanya meneruskan objek biasa.
+        const doc = JSON.parse(JSON.stringify(content))
+        const result = await addCommentAction(cardId, doc, parentId ? Number(parentId) : null)
+        if ("error" in result) {
+          toast.error(result.error)
+          // CommentBox membuang komentar sementaranya bila onPost gagal.
+          throw new Error(result.error)
+        }
+        return String(result.data)
+      }}
+      onDelete={async (id) => {
+        // CommentBox sudah membuang komentarnya dan tidak menunggu hasil: pulihkan bila gagal.
+        const restore = (message: string) => {
+          toast.error(message)
+          setVersion((v) => v + 1)
+        }
+        try {
+          const result = await deleteCommentAction(cardId, Number(id))
+          if ("error" in result) restore(result.error)
+        } catch {
+          restore("Komentar gagal dihapus. Periksa koneksi lalu coba lagi.")
+        }
+      }}
+    />
   )
 }

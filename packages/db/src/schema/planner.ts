@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   serial,
@@ -95,6 +96,9 @@ export const plannerEntryChannel = pgTable(
   (t) => [primaryKey({ columns: [t.entryId, t.channelId] })]
 )
 
+/** content = dokumen Tiptap (JSONContent); paket db tidak bergantung pada Tiptap. */
+export type ContentScript = { title: string; content: Record<string, unknown> }
+
 /** Kartu konten minimal (tahap Ide saja di Tahap 1); satu kartu per entri. */
 export const contentCard = pgTable(
   "content_card",
@@ -105,6 +109,8 @@ export const contentCard = pgTable(
       .references(() => plannerEntry.id, { onDelete: "cascade" }),
     stage: text("stage").notNull().default("ide"),
     caption: text("caption"),
+    /** Naskah & Brief: objek Note dari NotePage; null = belum ada. */
+    script: jsonb("script").$type<ContentScript>(),
     /** Thumbnail pilihan; null = bawaan (foto pertama / ubin YouTube). */
     thumbnailMediaId: integer("thumbnail_media_id").references(
       (): AnyPgColumn => contentCardMedia.id,
