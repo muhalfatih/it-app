@@ -5,7 +5,7 @@ import {
   safeNext,
   simtamaUserInfo,
   usernameSchema,
-  withoutManager,
+  withoutProtectedRoles,
 } from "./rules"
 
 describe("usernameSchema", () => {
@@ -64,10 +64,12 @@ describe("safeNext / loginPath", () => {
   })
 })
 
-describe("withoutManager", () => {
-  it("membuang Manajer, peran lain tetap", () => {
-    expect(withoutManager(["manajer", "sdm_khusus"])).toEqual(["sdm_khusus"])
-    expect(withoutManager([])).toEqual([])
+describe("withoutProtectedRoles", () => {
+  it("membuang Manajer dan Developer, peran lain tetap", () => {
+    expect(
+      withoutProtectedRoles(["manajer", "developer", "sdm_khusus"])
+    ).toEqual(["sdm_khusus"])
+    expect(withoutProtectedRoles([])).toEqual([])
   })
 })
 

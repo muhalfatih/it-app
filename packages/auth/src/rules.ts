@@ -48,11 +48,13 @@ export function loginPath(from: string | null | undefined): string {
 }
 
 /**
- * Tepat satu Manajer: peran ini tidak bisa diberikan atau dicabut lewat form akun, hanya
- * dipindahkan dengan transferManager (accounts.ts). Peran lain dari isian dipakai apa adanya.
+ * Peran yang tidak bisa diberikan atau dicabut lewat form akun: Manajer (tepat satu, dipindahkan
+ * dengan transferManager) dan Developer (hanya lewat seed). Peran lain dari isian dipakai apa adanya.
  */
-export const withoutManager = (roles: readonly Role[]): Role[] =>
-  roles.filter((r) => r !== "manajer")
+export const PROTECTED_ROLES = ["manajer", "developer"] as const satisfies readonly Role[]
+
+export const withoutProtectedRoles = (roles: readonly Role[]): Role[] =>
+  roles.filter((r) => !(PROTECTED_ROLES as readonly Role[]).includes(r))
 
 /** Email wajib di tabel Better Auth; akun lokal memakai email sintetis yang tidak dipakai untuk apa pun. */
 // shortcut: email sintetis, ganti dengan email asli saat adapter sistem informasi sekolah dipasang.

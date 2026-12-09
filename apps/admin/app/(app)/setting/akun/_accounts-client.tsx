@@ -26,7 +26,7 @@ import {
 import { toast } from "sonner"
 
 import { ROLE_LABEL } from "@workspace/auth/permissions"
-import { withoutManager } from "@workspace/auth/rules"
+import { withoutProtectedRoles } from "@workspace/auth/rules"
 import type { Bidang, Role } from "@workspace/db/schema/roles"
 import {
   AlertDialog,
@@ -152,8 +152,15 @@ const ROLE_HINT: Record<Role, string> = {
   manajer: "Mengelola unit, Setting, absensi, dan persetujuan.",
   sdm_strategi: "Mengisi Planner, memindahkan kartu Ide ke Draft.",
   sdm_khusus: "Pelaksana tugas dan pengisi laporan harian.",
+  developer: "Pengembang aplikasi, semua izin; hanya lewat seed.",
 }
-const ROLE_ORDER: Role[] = ["manajer", "direktur", "sdm_strategi", "sdm_khusus"]
+const ROLE_ORDER: Role[] = [
+  "manajer",
+  "direktur",
+  "sdm_strategi",
+  "sdm_khusus",
+  "developer",
+]
 const BIDANG_LABEL: Record<Bidang, string> = { it: "IT", media: "Media" }
 const NO_UNIT = "none"
 
@@ -486,7 +493,7 @@ function AccountDialog({
                 Manajer di daftar akun.
               </FieldDescription>
               <div className="flex flex-col gap-2">
-                {withoutManager(ROLE_ORDER).map((role) => {
+                {withoutProtectedRoles(ROLE_ORDER).map((role) => {
                   const id = `${formId}-role-${role}`
                   return (
                     <FieldLabel key={role} htmlFor={id}>
@@ -751,8 +758,10 @@ export function AccountsClient({
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuGroup>
-                {/* Manajer tidak bisa dinonaktifkan (pindahkan perannya dulu). */}
-                {self || a.roles.includes("manajer") ? null : (
+                {/* Manajer (pindahkan perannya dulu) dan Developer tidak bisa dinonaktifkan/dihapus. */}
+                {self ||
+                a.roles.includes("manajer") ||
+                a.roles.includes("developer") ? null : (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

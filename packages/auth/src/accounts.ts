@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto"
 
 import { db } from "@workspace/db/client"
-import { and, asc, eq, inArray, ne, or, sql } from "@workspace/db/orm"
+import { and, asc, eq, inArray, ne, not, or, sql } from "@workspace/db/orm"
 import {
   account,
   attendance,
@@ -18,7 +18,12 @@ import {
 } from "@workspace/db/schema"
 import type { Bidang, Role } from "@workspace/db/schema/roles"
 
-import { syntheticEmail, usernameSchema, withoutManager } from "./rules"
+import {
+  PROTECTED_ROLES,
+  syntheticEmail,
+  usernameSchema,
+  withoutProtectedRoles,
+} from "./rules"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 /**
@@ -29,11 +34,11 @@ const MANAGER_LOCK = 4270001
 const lockManagers = (tx: Tx) =>
   tx.execute(sql`select pg_advisory_xact_lock(${MANAGER_LOCK})`)
 
-async function isManager(tx: Tx, id: string) {
+async function hasRole(tx: Tx, id: string, role: Role) {
   const rows = await tx
     .select({ role: userRole.role })
     .from(userRole)
-    .where(and(eq(userRole.userId, id), eq(userRole.role, "manajer")))
+    .where(and(eq(userRole.userId, id), eq(userRole.role, role)))
   return rows.length > 0
 }
 
@@ -77,9 +82,9 @@ export async function createAccount(
   return { id }
 }
 
-/** Peran Manajer tidak pernah ikut dari isian (lihat withoutManager). */
+/** Peran Manajer dan Developer tidak pernah ikut dari isian (lihat withoutProtectedRoles). */
 async function insertRoles(tx: Tx, id: string, roles: readonly Role[]) {
-  const rows = withoutManager(roles).map((role) => ({ userId: id, role }))
+  const rows = withoutProtectedRoles(roles).map((role) => ({ userId: id, role }))
   if (rows.length) await tx.insert(userRole).values(rows)
 }
 
@@ -170,10 +175,15 @@ export async function updateAccount(
         bidang: input.bidang.join(",") || null,
       })
       .where(eq(user.id, id))
-    // Peran Manajer akun ini (ada atau tidak) dipertahankan; selebihnya diganti isian.
+    // Peran Manajer/Developer akun ini (ada atau tidak) dipertahankan; selebihnya diganti isian.
     await tx
       .delete(userRole)
-      .where(and(eq(userRole.userId, id), ne(userRole.role, "manajer")))
+      .where(
+        and(
+          eq(userRole.userId, id),
+          not(inArray(userRole.role, [...PROTECTED_ROLES]))
+        )
+      )
     await insertRoles(tx, id, input.roles)
   })
 }
@@ -221,10 +231,12 @@ export async function setDisabled(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await lockManagers(tx)
-    if (disabled && (await isManager(tx, id)))
+    if (disabled && (await hasRole(tx, id, "manajer")))
       throw new AccountError(
         "Manajer tidak bisa dinonaktifkan. Jadikan akun lain Manajer dulu."
       )
+    if (disabled && (await hasRole(tx, id, "developer")))
+      throw new AccountError("Developer tidak bisa dinonaktifkan.")
     await tx
       .update(user)
       .set({ disabledAt: disabled ? new Date() : null })
@@ -244,10 +256,12 @@ export async function deleteAccount(id: string): Promise<void> {
   try {
     await db.transaction(async (tx) => {
       await lockManagers(tx)
-      if (await isManager(tx, id))
+      if (await hasRole(tx, id, "manajer"))
         throw new AccountError(
           "Manajer tidak bisa dihapus. Jadikan akun lain Manajer dulu."
         )
+      if (await hasRole(tx, id, "developer"))
+        throw new AccountError("Developer tidak bisa dihapus.")
       const [found] = await tx
         .select({ id: user.id })
         .from(user)

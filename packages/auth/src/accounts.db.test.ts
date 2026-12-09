@@ -131,6 +131,32 @@ describe.skipIf(!TEST_DB)("akun (database uji)", () => {
     )
   })
 
+  it("Developer: tidak lewat isian, bertahan saat disunting, tidak bisa dinonaktifkan/dihapus", async () => {
+    // Developer hanya dari seed; tiru dengan insert langsung.
+    const dev = await make("uji.dev", [])
+    await db.insert(userRole).values({ userId: dev.id, role: "developer" })
+    const staf = await make("uji.staf", ["sdm_khusus"])
+
+    await accounts.updateAccount(dev.id, { ...base, name: "Dev", roles: [] })
+    await accounts.updateAccount(staf.id, {
+      ...base,
+      name: "Staf",
+      roles: ["developer", "sdm_khusus"],
+    })
+    const devs = await db
+      .select({ userId: userRole.userId })
+      .from(userRole)
+      .where(sql`${userRole.role} = 'developer'`)
+    expect(devs.map((r) => r.userId)).toEqual([dev.id])
+
+    await expect(accounts.setDisabled(dev.id, true)).rejects.toThrow(
+      "Developer tidak bisa dinonaktifkan"
+    )
+    await expect(accounts.deleteAccount(dev.id)).rejects.toThrow(
+      "Developer tidak bisa dihapus"
+    )
+  })
+
   it("transfer memindahkan Manajer, peran lain akun lama tetap", async () => {
     const lama = await make("uji.lama", ["sdm_khusus"])
     await accounts.transferManager(lama.id, { allowUnlinked: true })

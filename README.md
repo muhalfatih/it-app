@@ -40,6 +40,7 @@ Yang harus diisi sendiri:
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` (minimal 32 karakter) |
 | `SIMTAMA_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET` | klien SSO Simtama ID; **wajib**, satu-satunya cara masuk |
 | `SEED_MANAGER_USERNAME` | username Simtama ID Manajer (hanya satu); `db:seed` menjadikannya Manajer dan melepas Manajer lama |
+| `SEED_DEVELOPER_USERNAME` | opsional; satu atau beberapa username Simtama ID (dipisah koma) yang mendapat peran Developer (semua izin). `db:seed` menyamakan daftar Developer dengan isian ini: hapus nama lalu seed ulang untuk mencabut aksesnya. Tidak bisa diatur, dinonaktifkan, atau dihapus dari Setting -> Akun. Kosongkan di produksi bila tidak perlu |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `pnpm dlx web-push generate-vapid-keys`; tanpa ketiganya push mati dan hanya dicatat di log |
 
 Sisanya sudah berisi nilai bawaan untuk pengembangan lokal. Di produksi, `BETTER_AUTH_URL`,

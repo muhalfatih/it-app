@@ -4,6 +4,8 @@ export const ROLES = [
   "manajer",
   "sdm_strategi",
   "sdm_khusus",
+  // Semua izin; hanya lewat seed (SEED_DEVELOPER_USERNAME), tidak bisa diatur dari form akun.
+  "developer",
 ] as const
 export type Role = (typeof ROLES)[number]
 

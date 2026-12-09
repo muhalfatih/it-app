@@ -95,6 +95,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "pengaduan.lihat",
     "peminjaman.catat",
   ],
+  developer: PERMISSIONS,
 }
 
 const NO_ROLE_PERMISSIONS: readonly Permission[] = ["layanan.ajukan"]
@@ -104,6 +105,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   manajer: "Manajer",
   sdm_strategi: "SDM Bidang Strategi",
   sdm_khusus: "SDM Bidang Khusus",
+  developer: "Developer",
 }
 
 /** Gabungan izin semua peran akun; tanpa peran = Staf Unit Lain. */

@@ -131,6 +131,7 @@ const IZIN_AKSI: Record<string, Permission> = {
   "app/(app)/setting/akun/actions.ts:updateAccountAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:transferManagerAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:setDisabledAction": "setting.kelola",
+  "app/(app)/setting/akun/actions.ts:deleteAccountAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:searchSimtamaAction": "setting.kelola",
   "app/(app)/setting/akun/actions.ts:createFromSimtamaAction": "setting.kelola",
   "app/(app)/setting/jenis-konten/actions.ts:addContentType": "setting.kelola",

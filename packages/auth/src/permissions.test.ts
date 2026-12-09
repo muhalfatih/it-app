@@ -67,6 +67,12 @@ it("hanya Manajer yang boleh membuka kunci laporan", () => {
     expect(can([role], "laporan.buka_kunci")).toBe(false)
 })
 
+it("Developer memegang semua izin", () => {
+  expect([...permissionsFor(["developer"])].sort()).toEqual(
+    [...PERMISSIONS].sort()
+  )
+})
+
 describe("akun tanpa peran (Staf Unit Lain)", () => {
   it("hanya boleh mengajukan layanan", () => {
     expect([...permissionsFor([])]).toEqual(["layanan.ajukan"])
