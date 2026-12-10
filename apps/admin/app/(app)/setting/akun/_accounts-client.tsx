@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui/components/alert-dialog"
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
+import { PersonAvatar } from "@workspace/ui/components/domain/person-avatar"
 import { Button } from "@workspace/ui/components/button"
 import {
   Card,
@@ -164,13 +164,6 @@ const ROLE_ORDER: Role[] = [
 const BIDANG_LABEL: Record<Bidang, string> = { it: "IT", media: "Media" }
 const NO_UNIT = "none"
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("")
-}
 
 function reportResult(
   result: ActionResult | { error: string },
@@ -648,9 +641,11 @@ export function AccountsClient({
         ),
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="size-8">
-              <AvatarFallback>{initials(row.original.name)}</AvatarFallback>
-            </Avatar>
+            <PersonAvatar
+              className="size-8"
+              name={row.original.name}
+              src={`/api/foto/${row.original.id}`}
+            />
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-medium text-foreground">
                 {row.original.name}

@@ -30,7 +30,7 @@ export default async function AppLayout({
         className="print:hidden"
         sections={menuFor(user)}
         accountItems={NAV_ACCOUNT}
-        user={{ name: user.name, subtitle }}
+        user={{ name: user.name, subtitle, image: `/api/foto/${user.id}` }}
         onSignOut={signOutWithPush}
       />
       <SidebarInset className="min-w-0">

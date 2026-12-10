@@ -160,6 +160,7 @@ export const createFromSimtamaAction = withPermission(
         ...profile,
         uid: staff.uid,
         username: staff.username,
+        pegawaiId: staff.pegawaiId,
         name: staff.name.trim().length >= 2 ? staff.name : staff.username,
       })
     })

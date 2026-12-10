@@ -6,6 +6,7 @@ vi.stubEnv("SIMTAMA_API_URL", `${BASE}/`)
 vi.stubEnv("SIMTAMA_SERVICE_CLIENT_ID", "svc")
 vi.stubEnv("SIMTAMA_SERVICE_CLIENT_SECRET", "rahasia")
 vi.stubEnv("SIMTAMA_APPLICATION_ID", "26")
+vi.stubEnv("SIMTAMA_FOTO_URL", "https://foto.test/pegawai/")
 
 type Call = {
   method: string
@@ -27,6 +28,14 @@ vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
       ? JSON.parse(init.body)
       : init.body
   calls.push({ method: init.method ?? "GET", path, auth, body })
+  if (url.host === "foto.test") {
+    // P7 hanya punya .png; P8 dijawab halaman HTML (bukan gambar).
+    if (url.pathname === "/pegawai/P7_foto.png")
+      return new Response("png", { headers: { "content-type": "image/png" } })
+    if (url.pathname === "/pegawai/P8_foto.jpg")
+      return new Response("<html>", { headers: { "content-type": "text/html" } })
+    return new Response(null, { status: 404 })
+  }
   if (url.pathname === "/v1/service/token") {
     tokens++
     return Response.json({ access_token: `t${tokens}`, expires_in: 600 })
@@ -150,7 +159,7 @@ it("tidak memanggil Simtama untuk kata kunci di bawah 2 huruf", async () => {
 
 it("mengambil token baru sekali saat 401", async () => {
   rejectNextBearer = true
-  expect(await api.getStaff(7)).toMatchObject({ uid: "u7" })
+  expect(await api.getStaff(7)).toMatchObject({ uid: "u7", pegawaiId: "P7" })
   expect(calls.filter((c) => c.path === "/service/token")).toHaveLength(1)
   expect(calls.at(-1)!.auth).toBe(`Bearer t${tokens}`)
 })
@@ -158,6 +167,30 @@ it("mengambil token baru sekali saat 401", async () => {
 it("getStaff menolak akun bukan pegawai atau tidak ada", async () => {
   expect(await api.getStaff(9)).toBeNull()
   expect(await api.getStaff(404)).toBeNull()
+})
+
+it("pegawaiIdOf mencocokkan uid, bukan sekadar hasil pencarian pertama", async () => {
+  expect(await api.pegawaiIdOf("u8", "siti")).toBe("P8")
+  expect(await api.pegawaiIdOf("u9", "andi")).toBeNull()
+  expect(await api.pegawaiIdOf("tidak-ada", "budi")).toBeNull()
+})
+
+it("foto: mencoba ekstensi lain, menolak balasan non-gambar", async () => {
+  const p7 = await api.fetchStaffPhoto("P7")
+  expect(p7?.type).toBe("image/png")
+  expect(new TextDecoder().decode(p7!.bytes)).toBe("png")
+  expect(calls.map((c) => c.path)).toEqual([
+    "/pegawai/P7_foto.jpg",
+    "/pegawai/P7_foto.jpeg",
+    "/pegawai/P7_foto.png",
+  ])
+  expect(await api.fetchStaffPhoto("P8")).toBeNull()
+
+  // Permintaan berikutnya (ada atau tidak ada foto) dilayani dari cache, tanpa ke Simtama.
+  calls = []
+  expect((await api.fetchStaffPhoto("P7"))?.type).toBe("image/png")
+  expect(await api.fetchStaffPhoto("P8")).toBeNull()
+  expect(calls).toHaveLength(0)
 })
 
 it("memberi akses level user hanya bila belum ada akses aktif", async () => {

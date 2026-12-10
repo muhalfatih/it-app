@@ -39,7 +39,8 @@ export const UserAvatar = ({
   small?: boolean;
 }) => (
   <Avatar className={small ? "size-7" : "size-8"}>
-    {author.avatar && <AvatarImage alt={author.name} src={author.avatar} />}
+    {/* Kustomisasi proyek: alt kosong, nama penulis sudah tertulis di sebelah avatar. */}
+    {author.avatar && <AvatarImage alt="" src={author.avatar} />}
     <AvatarFallback className="text-xs font-medium">
       {initials(author.name)}
     </AvatarFallback>

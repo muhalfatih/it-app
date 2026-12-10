@@ -30,9 +30,15 @@ const plainDoc = (body: string) => ({
   })),
 })
 
+/** Foto pegawai lewat /api/foto; tanpa foto, komponen komentar menampilkan huruf awal. */
+const withPhoto = (a: CommentAuthor): CommentAuthor => ({
+  ...a,
+  avatar: `/api/foto/${a.id}`,
+})
+
 const toReply = (c: CardComment): CommentReply => ({
   id: String(c.id),
-  author: { id: c.authorId, name: c.authorName },
+  author: withPhoto({ id: c.authorId, name: c.authorName }),
   createdAt: c.createdAt.toISOString(),
   content: c.content ?? plainDoc(c.body),
 })
@@ -62,8 +68,8 @@ export function CommentSection({
       key={version}
       title="Komentar"
       placeholder="Tulis masukan untuk kartu ini… (@ untuk menyebut orang)"
-      currentUser={currentUser}
-      users={users}
+      currentUser={withPhoto(currentUser)}
+      users={users.map(withPhoto)}
       initialComments={initial}
       onPost={async (content, parentId) => {
         // Tiptap membuat attrs tanpa prototype; server action hanya meneruskan objek biasa.

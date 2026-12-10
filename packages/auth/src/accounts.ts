@@ -24,6 +24,7 @@ import {
   usernameSchema,
   withoutProtectedRoles,
 } from "./rules"
+import { directoryEnabled, pegawaiIdOf } from "./simtama-api"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 /**
@@ -93,7 +94,7 @@ async function insertRoles(tx: Tx, id: string, roles: readonly Role[]) {
  * ditautkan ke `uid` Simtama, sehingga login pertama tidak bergantung pada kecocokan username.
  */
 export async function createSimtamaAccount(
-  input: AccountInput & { uid: string; username: string }
+  input: AccountInput & { uid: string; username: string; pegawaiId: string }
 ): Promise<{ id: string }> {
   const username = usernameSchema.parse(input.username)
   const [taken] = await db
@@ -122,6 +123,7 @@ export async function createSimtamaAccount(
       displayUsername: username,
       unitId: input.unitId,
       bidang: input.bidang.join(",") || null,
+      idPegawai: input.pegawaiId,
     })
     await tx.insert(account).values({
       id: randomUUID(),
@@ -132,6 +134,32 @@ export async function createSimtamaAccount(
     await insertRoles(tx, id, input.roles)
   })
   return { id }
+}
+
+/**
+ * Id pegawai akun ini, untuk foto. Akun lama (sebelum kolomnya ada) atau dari seed dicari ke
+ * Simtama lewat uid tautan SSO, lalu disimpan. Null bila bukan pegawai atau belum pernah tertaut.
+ */
+export async function pegawaiIdFor(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({
+      idPegawai: user.idPegawai,
+      username: user.username,
+      uid: account.accountId,
+    })
+    .from(user)
+    .leftJoin(
+      account,
+      and(eq(account.userId, user.id), eq(account.providerId, "simtama"))
+    )
+    .where(eq(user.id, userId))
+  if (!row) return null
+  if (row.idPegawai) return row.idPegawai
+  if (!row.uid || !row.username || !directoryEnabled()) return null
+  const found = await pegawaiIdOf(row.uid, row.username)
+  if (found)
+    await db.update(user).set({ idPegawai: found }).where(eq(user.id, userId))
+  return found
 }
 
 /** uid Simtama dan username yang sudah dipakai akun lokal, untuk menandai hasil pencarian. */

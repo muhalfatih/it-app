@@ -1,6 +1,6 @@
 "use client"
 
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
+import { PersonAvatar } from "@workspace/ui/components/domain/person-avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,20 +18,13 @@ import {
 } from "@workspace/ui/components/sidebar"
 import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react"
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("")
-}
-
 export function NavUser({
   user,
   items = [],
   onSignOut,
 }: {
-  user: { name: string; subtitle: string }
+  /** Kustomisasi proyek: `image` opsional (foto pegawai); tanpa foto tampil inisial. */
+  user: { name: string; subtitle: string; image?: string }
   /** Link halaman akun (mis. Notifikasi) di pop-up, di atas Keluar. */
   items?: { title: string; url: string; icon: React.ReactNode }[]
   /** Server action keluar (menghapus sesi lalu mengarahkan ke /masuk). */
@@ -47,9 +40,7 @@ export function NavUser({
               <SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />
             }
           >
-            <Avatar>
-              <AvatarFallback>{initials(user.name)}</AvatarFallback>
-            </Avatar>
+            <PersonAvatar name={user.name} src={user.image} />
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user.name}</span>
               <span className="truncate text-xs">{user.subtitle}</span>
@@ -65,9 +56,7 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar>
-                    <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                  </Avatar>
+                  <PersonAvatar name={user.name} src={user.image} />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user.name}</span>
                     <span className="truncate text-xs">{user.subtitle}</span>

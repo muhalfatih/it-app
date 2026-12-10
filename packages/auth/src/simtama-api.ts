@@ -154,10 +154,63 @@ export async function searchStaff(q: string): Promise<DirectoryStaff[]> {
   })
 }
 
+/** Id pegawai (`object_id` role staff) untuk akun ber-uid ini; null bila tidak ketemu atau bukan pegawai. */
+export async function pegawaiIdOf(
+  uid: string,
+  username: string
+): Promise<string | null> {
+  const params = new URLSearchParams({ q: username, per_page: "20" })
+  const found: RawAccount[] = (await api(`/account?${params}`))?.data ?? []
+  const a = found.find((x) => String(x.uid) === uid)
+  return a ? staffId(a) : null
+}
+
+const FOTO_EXT = ["jpg", "jpeg", "png"]
+export type StaffPhoto = { bytes: ArrayBuffer; type: string }
+
+/** Ada foto: disimpan sehari; tidak ada: sejam (agar foto baru tetap cepat terlihat). */
+const FOTO_TTL = 24 * 60 * 60 * 1000
+const NO_FOTO_TTL = 60 * 60 * 1000
+// shortcut: cache per proses di memori (hilang saat restart, tidak dibagi antar-instans); pindah ke Redis/S3 bila aplikasi dijalankan lebih dari satu instans.
+const photoCache = new Map<string, { photo: StaffPhoto | null; until: number }>()
+
+/**
+ * Foto pegawai dari folder publik admin Simtama (`{id_pegawai}_foto.{ext}`); null bila tidak ada.
+ * shortcut: ekstensi ditebak (nama file asli ada di /internal/staff yang butuh scope guru:read), tambah ke FOTO_EXT bila ada format lain.
+ */
+export async function fetchStaffPhoto(
+  pegawaiId: string
+): Promise<StaffPhoto | null> {
+  const base = (process.env.SIMTAMA_FOTO_URL ?? "").replace(/\/$/, "")
+  if (!base) return null
+  const hit = photoCache.get(pegawaiId)
+  if (hit && hit.until > Date.now()) return hit.photo
+
+  let photo: StaffPhoto | null = null
+  for (const ext of FOTO_EXT) {
+    const res = await fetch(
+      `${base}/${encodeURIComponent(pegawaiId)}_foto.${ext}`,
+      { signal: AbortSignal.timeout(TIMEOUT) }
+    )
+    const type = res.headers.get("content-type") ?? ""
+    // Halaman galat HTML tidak diteruskan sebagai gambar.
+    if (res.ok && type.startsWith("image/")) {
+      photo = { bytes: await res.arrayBuffer(), type }
+      break
+    }
+    await res.body?.cancel()
+  }
+  photoCache.set(pegawaiId, {
+    photo,
+    until: Date.now() + (photo ? FOTO_TTL : NO_FOTO_TTL),
+  })
+  return photo
+}
+
 /** Akun Simtama menurut account_id; null bila tidak ada, nonaktif, atau bukan pegawai. */
 export async function getStaff(
   accountId: number
-): Promise<Omit<DirectoryStaff, "unit"> | null> {
+): Promise<(Omit<DirectoryStaff, "unit"> & { pegawaiId: string }) | null> {
   let a: RawAccount | undefined
   try {
     a = (await api(`/account/${accountId}`))?.data
@@ -165,12 +218,14 @@ export async function getStaff(
     if (String(e).endsWith(" 404")) return null
     throw e
   }
-  if (!a || a.status !== 1 || !staffId(a)) return null
+  const pegawaiId = a && a.status === 1 ? staffId(a) : null
+  if (!a || !pegawaiId) return null
   return {
     id: Number(a.id),
     uid: String(a.uid),
     username: String(a.username),
     name: String(a.name),
+    pegawaiId,
   }
 }
 

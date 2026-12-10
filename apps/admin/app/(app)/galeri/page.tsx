@@ -35,6 +35,7 @@ import {
   ProgressValue,
 } from "@workspace/ui/components/progress"
 import { Skeleton } from "@workspace/ui/components/skeleton"
+import { PersonAvatar } from "@workspace/ui/components/domain/person-avatar"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { PartitionGrid } from "@workspace/ui/components/domain/partition-grid"
 import {
@@ -347,6 +348,14 @@ export default async function GaleriPage() {
                 ))}
               </AvatarGroup>
               <Spinner />
+            </div>
+            {/* PersonAvatar: foto pegawai (skeleton saat dimuat) atau inisial bila tidak ada foto. */}
+            <div className="flex items-center gap-3">
+              <PersonAvatar name={user.name} src={`/api/foto/${user.id}`} />
+              <PersonAvatar name="Siti Rahma" />
+              <span className="text-sm text-muted-foreground">
+                Foto pegawai dari Simtama, inisial bila tidak ada
+              </span>
             </div>
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-4 w-1/2" />

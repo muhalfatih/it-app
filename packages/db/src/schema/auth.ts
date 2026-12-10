@@ -30,6 +30,8 @@ export const user = pgTable("user", {
     onDelete: "set null",
   }),
   bidang: text("bidang"),
+  /** Id pegawai Simtama (`object_id` role staff), untuk foto; diisi saat akun dibuat atau saat foto pertama diminta. */
+  idPegawai: text("id_pegawai"),
   // shortcut: tidak dipakai sejak SSO-only (tanpa kata sandi); hapus kolom bersama fixture tes *.db.test.ts.
   mustChangePassword: boolean("must_change_password").default(false),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
