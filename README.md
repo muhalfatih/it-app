@@ -123,6 +123,9 @@ dan unduh).
    - `BETTER_AUTH_SECRET` baru; `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` diganti nilai
      acak yang kuat. `POSTGRES_PASSWORD` tanpa `@ : / ?` karena dipakai di URL koneksi.
    - `DATABASE_URL` dan `S3_ENDPOINT` boleh dibiarkan; compose menimpanya dengan alamat internal.
+   - `SIMTAMA_FOTO_URL` (foto pegawai di avatar) boleh dibiarkan bawaannya. Aplikasi mengambil foto
+     dari sana lewat server, jadi server harus bisa menjangkau `admin.simtama.net`. Bila kosong atau
+     tidak terjangkau, avatar hanya menampilkan inisial.
 2. Minta admin Simtama mendaftarkan redirect `https://app.domainmu/api/auth/callback/simtama`.
 3. Jalankan (network `cloudflare_tunnel` dibuat sekali; compose menolak `up` bila belum ada):
 
