@@ -37,7 +37,11 @@ export default async function SetujuiTugasPage({ params }: Props) {
       </div>
       <ApproveForm
         requestId={r.id}
-        people={reporters.map((p) => ({ value: p.id, label: p.name }))}
+        people={reporters.map((p) => ({
+          value: p.id,
+          label: p.name,
+          image: `/api/foto/${p.id}`,
+        }))}
         taskTypes={taskTypes.map((t) => ({ value: String(t.id), label: t.name }))}
         initialRows={needs.map((t, i) => ({
           id: `need-${i}`,

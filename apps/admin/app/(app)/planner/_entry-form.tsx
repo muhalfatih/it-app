@@ -310,7 +310,10 @@ export function EntryForm({
             <AssignmentRows
               value={assignments}
               onChange={setAssignments}
-              people={options.people}
+              people={options.people.map((p) => ({
+                ...p,
+                image: `/api/foto/${p.value}`,
+              }))}
               taskTypes={options.taskTypes}
               readOnly={readOnly}
             />

@@ -8,11 +8,8 @@ import {
   RadioTowerIcon,
 } from "lucide-react"
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarGroup,
-} from "@workspace/ui/components/avatar"
+import { AvatarGroup } from "@workspace/ui/components/avatar"
+import { PersonAvatar } from "@workspace/ui/components/domain/person-avatar"
 import { Badge } from "@workspace/ui/components/reui/badge"
 import { Frame, FramePanel } from "@workspace/ui/components/reui/frame"
 
@@ -42,21 +39,14 @@ type ContentCardProps = {
   /** Nama jenis konten media sosial, bila diisi. */
   contentType?: string
   channels: string[]
-  assignees: { id: string; name: string }[]
+  /** `image`: foto orang (opsional); tanpa foto tampil inisial. */
+  assignees: { id: string; name: string; image?: string }[]
   thumbnailUrl?: string
   locked?: boolean
   /** Tautan ke halaman kartu; seluruh kartu jadi area klik. */
   href?: string
   /** Mis. "2/3 kanal" di tahap Disetujui. */
   progress?: string
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("")
 }
 
 /**
@@ -135,9 +125,13 @@ function ContentCard({
           ) : null}
           <AvatarGroup>
             {assignees.map((person) => (
-              <Avatar key={person.id} size="sm" title={person.name}>
-                <AvatarFallback>{initials(person.name)}</AvatarFallback>
-              </Avatar>
+              <PersonAvatar
+                key={person.id}
+                size="sm"
+                title={person.name}
+                name={person.name}
+                src={person.image}
+              />
             ))}
           </AvatarGroup>
           <span className="sr-only">

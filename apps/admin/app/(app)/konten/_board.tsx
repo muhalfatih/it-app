@@ -220,7 +220,10 @@ export function Board({
                             publishDate={card.publishLabel}
                             contentType={card.contentType?.name}
                             channels={card.channels.map((c) => c.name)}
-                            assignees={card.assignees}
+                            assignees={card.assignees.map((p) => ({
+                              ...p,
+                              image: `/api/foto/${p.id}`,
+                            }))}
                             locked={LOCKED.includes(card.stage)}
                             progress={
                               card.stage === "disetujui"

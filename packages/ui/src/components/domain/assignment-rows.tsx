@@ -6,7 +6,6 @@ import { id as localeId } from "date-fns/locale"
 import { CalendarIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
 import { Calendar } from "@workspace/ui/components/calendar"
 import {
@@ -26,6 +25,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@workspace/ui/components/popover"
+import { PersonAvatar } from "@workspace/ui/components/domain/person-avatar"
 import { Badge } from "@workspace/ui/components/reui/badge"
 import {
   Frame,
@@ -43,7 +43,8 @@ import {
 } from "@workspace/ui/components/select"
 import { cn } from "@workspace/ui/lib/utils"
 
-type Option = { value: string; label: string }
+/** `image` hanya untuk `people`: foto orang (opsional); tanpa foto tampil inisial. */
+type Option = { value: string; label: string; image?: string }
 
 /** Satu penugasan di entri Planner. Tanggal dalam format ISO `yyyy-MM-dd`. */
 type Assignment = {
@@ -99,14 +100,6 @@ function overlaps(rows: Assignment[], index: number) {
     if (i === index || b.personId !== a.personId || !b.start) return false
     return a.start! <= (b.end ?? b.start) && b.start <= aEnd
   })
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("")
 }
 
 function OptionSelect({
@@ -332,11 +325,14 @@ function AssignmentRows({
               return (
                 <li key={key} className={cn(ROW, "px-3 py-2")}>
                   <div className="flex min-w-0 items-center gap-2">
-                    <Avatar size="sm" aria-hidden>
-                      <AvatarFallback>
-                        {name ? initials(name) : "?"}
-                      </AvatarFallback>
-                    </Avatar>
+                    <PersonAvatar
+                      size="sm"
+                      aria-hidden
+                      name={name || "?"}
+                      src={
+                        people.find((p) => p.value === row.personId)?.image
+                      }
+                    />
                     <OptionSelect
                       label={`Orang, baris ${n}`}
                       placeholder="Pilih orang"
